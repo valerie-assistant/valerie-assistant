@@ -27,6 +27,18 @@ Built and maintained by Jeremy A. Henry ([@HtmlGifted-cyber](https://github.com/
 - **Home network guardian.** "Why is my internet slow?" runs a real speed test and shows what's using the connection. "Am I hacked?" checks new listening ports, remote logins, failed logins, new startup programs and unknown devices against your saved normal baseline.
 - **VA playbook.** A built-in guide to tone, pushback and reply style, so she acts like a good assistant rather than a chatbot.
 
+## Download (ready-made packages)
+
+No need to build anything: the ready-made packages are on itch.io: **https://htmlgifted-cyber.itch.io/valerie-assistant**
+
+| Platform | File | Notes |
+|---|---|---|
+| Linux (Ubuntu / Debian) | `valerie-assistant_3.0.0_all.deb` | Install Ollama first ([ollama.com](https://ollama.com)), then `ollama pull qwen2.5:3b`, then `sudo apt install ./valerie-assistant_3.0.0_all.deb` |
+| Android | `valerie.apk` | Companion app: talks to Valerie running on your computer over your home network |
+| Windows | coming soon | |
+
+Prefer to build it yourself? Follow the steps below.
+
 ## Install (Debian / Ubuntu)
 
 Build the package:
