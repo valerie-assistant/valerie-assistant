@@ -44,7 +44,7 @@ Prefer to build it yourself? Follow the steps below.
 Build the package:
 
 ```bash
-git clone https://github.com/HtmlGifted-cyber/valerie-assistant.git
+git clone https://github.com/valerie-assistant/valerie-assistant.git
 cd valerie-assistant/packaging && ./build.sh
 sudo apt install ./valerie-assistant_*_all.deb
 ```
@@ -104,7 +104,7 @@ If you have the [`free-job`](docs/OMNIROUTE.md) helper (runs a coding agent on f
 
 ## Help make her better
 
-Valerie is young and grows from real use. If something breaks, confuses you, or you wish she could do something, please [open an issue](https://github.com/HtmlGifted-cyber/valerie-assistant/issues) with:
+Valerie is young and grows from real use. If something breaks, confuses you, or you wish she could do something, please [open an issue](https://github.com/valerie-assistant/valerie-assistant/issues) with:
 - what you asked or clicked, and what happened,
 - your OS version and which AI brain you use (Ollama / OmniRoute / Claude / ...),
 - the last lines of `~/.local/share/valerie-assistant/gui.log` (remove anything private).

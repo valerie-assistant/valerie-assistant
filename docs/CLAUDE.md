@@ -15,7 +15,7 @@ If [Claude Code](https://claude.com/claude-code) is installed and signed in on t
 Paste this into Claude Code in a terminal on the computer where Valerie should live:
 
 ```text
-Install and set up Valerie Assistant from https://github.com/HtmlGifted-cyber/valerie-assistant on this
+Install and set up Valerie Assistant from https://github.com/valerie-assistant/valerie-assistant on this
 Debian/Ubuntu computer.
 
 1. Clone the repo into ~/Documents/Projects/valerie-assistant and read README.md, docs/OMNIROUTE.md and docs/CLAUDE.md.
