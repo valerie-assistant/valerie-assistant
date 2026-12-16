@@ -26,7 +26,9 @@ sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
 import config as cfg_mod  # noqa: E402
 from brain import run_agent_loop  # noqa: E402
 
-PORT = 8790
+# Override with VALERIE_WEB_HOST / VALERIE_WEB_PORT when the server moves to another device.
+HOST = os.environ.get("VALERIE_WEB_HOST", "0.0.0.0")
+PORT = int(os.environ.get("VALERIE_WEB_PORT", "8790"))
 FOCUSES = ("author", "coaching", "both")
 APK = os.path.expanduser("~/Documents/Projects/local-app-wrapper/out/valerie.apk")
 SESSION_DAYS = 3650  # sessions last until "Log out" is pressed (and survive server restarts)
@@ -479,7 +481,7 @@ def serve():
     if not web_cfg().get("pin_hash"):
         sys.exit("Set a PIN first:  valerie-web set-pin")
     _load_sessions()
-    srv = ThreadingHTTPServer(("0.0.0.0", PORT), Handler)
+    srv = ThreadingHTTPServer((HOST, PORT), Handler)
     print(f"Valerie web chat on port {PORT} (home network only)")
     srv.serve_forever()
 
