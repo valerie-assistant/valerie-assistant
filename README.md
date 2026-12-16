@@ -27,13 +27,23 @@ Built and maintained by Jeremy A. Henry ([@HtmlGifted-cyber](https://github.com/
 - **Home network guardian.** "Why is my internet slow?" runs a real speed test and shows what's using the connection. "Am I hacked?" checks new listening ports, remote logins, failed logins, new startup programs and unknown devices against your saved normal baseline.
 - **VA playbook.** A built-in guide to tone, pushback and reply style, so she acts like a good assistant rather than a chatbot.
 
+## The Midnight look (new in 3.1)
+
+Valerie now looks like a modern AI assistant: a dark "Midnight" theme with a glowing orb next to her name that shows when she's listening, thinking, speaking or paused. Buttons are rounded, and the chat has dark bubbles. Settings has a sidebar, on/off switches, choice pills and a search box that jumps to the right page. The phone/browser chat and the Android app use the same look.
+
+| Chat window | Settings | Phone |
+|---|---|---|
+| ![Chat window](docs/design/after-main.png) | ![Settings](docs/design/after-settings.png) | ![Phone chat](docs/design/after-phone.png) |
+
+Before and after: [docs/design/before-after-2026-12-16.png](docs/design/before-after-2026-12-16.png).
+
 ## Download (ready-made packages)
 
 No need to build anything: the ready-made packages are on itch.io: **https://htmlgifted-cyber.itch.io/valerie-assistant**
 
 | Platform | File | Notes |
 |---|---|---|
-| Linux (Ubuntu / Debian) | `valerie-assistant_3.0.0_all.deb` | Install Ollama first ([ollama.com](https://ollama.com)), then `ollama pull qwen2.5:3b`, then `sudo apt install ./valerie-assistant_3.0.0_all.deb` |
+| Linux (Ubuntu / Debian) | `valerie-assistant_3.1.0_all.deb` | Install Ollama first ([ollama.com](https://ollama.com)), then `ollama pull qwen2.5:3b`, then `sudo apt install ./valerie-assistant_3.1.0_all.deb` |
 | Android | `valerie.apk` | Companion app: talks to Valerie running on your computer over your home network |
 | Windows | coming soon | |
 
@@ -74,6 +84,35 @@ Choose in **Settings -> General -> How Valerie reaches you**:
 **Use:** Valerie does this on her own when she's blocked (`ask_owner`) or finishes something (`notify_owner`). Other programs and AI coding assistants on the same computer can use it too: `venv/bin/python app/va_notify.py send "Title" "Message"` or `... ask "Question" Yes No`.
 
 **AI coding assistants:** Claude Code users who run it with Remote Control already get push notifications in the Claude mobile app; ntfy covers everything else (scripts, Codex, cron jobs).
+
+## Advanced: your own OmniRoute or any OpenAI-compatible endpoint
+
+The **OmniRoute** brain works with any server that speaks the OpenAI chat API (`/v1/chat/completions`), for example your own OmniRoute, LiteLLM, vLLM, LM Studio or a hosted gateway. Valerie sends her tools along, so pick a model that supports tool calling.
+
+1. Put the endpoint's API key in a file only you can read (any text if the server needs no key):
+   ```bash
+   mkdir -p ~/.omniroute && nano ~/.omniroute/client.key && chmod 600 ~/.omniroute/client.key
+   ```
+2. Edit the `omniroute` block in `~/.config/valerie-assistant/config.json` (back the file up first):
+   ```json
+   "active_provider": "omniroute",
+   "omniroute": {
+     "base_url": "http://127.0.0.1:20128/v1",
+     "key_file": "~/.omniroute/client.key",
+     "model": "free-chain",
+     "timeout": 240
+   }
+   ```
+   - `base_url`: your server, ending in `/v1`. It can be another machine on your network, for example `http://192.168.1.50:20128/v1`.
+   - `model`: the model or combo name your server expects.
+   - `timeout`: seconds to wait for an answer.
+3. Or choose **Settings -> AI brain -> OmniRoute (free models)** in the app.
+
+If the endpoint is down, the key file is missing or the server returns an error, Valerie answers with local Ollama instead, so she keeps working offline. To save memory, set `"keep_alive": "5m"` in the `ollama` block: the local model then unloads 5 minutes after it was last used, rather than staying in RAM.
+
+The web chat server can also move to another device: set `VALERIE_WEB_HOST` / `VALERIE_WEB_PORT` (defaults `0.0.0.0` / `8790`) and give the phone app the new address.
+
+**Claude** is a separate brain: choose **Claude** in Settings and add your own Anthropic API key. Valerie then calls the Anthropic API directly and is billed per use on your account. The "ask Claude" tool, which uses Claude Code, is a different, optional feature (see [docs/CLAUDE.md](docs/CLAUDE.md)).
 
 ## Quick setup with an AI coding assistant
 
