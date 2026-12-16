@@ -16,6 +16,7 @@ Nothing in this file talks to the network. It only reads/writes JSON.
 
 import json
 import os
+import sys
 import stat
 
 HOME = os.path.expanduser("~")
@@ -37,6 +38,8 @@ NOTES_PATH = os.path.join(KNOWLEDGE_DIR, "notes.md")
 # connectors) and where older installs kept Piper + the bundled voice.
 APP_CODE_DIR = os.path.dirname(os.path.abspath(__file__))
 DEFAULTS_DIR = os.path.join(os.path.dirname(APP_CODE_DIR), "defaults")
+if getattr(sys, "frozen", False):  # Windows .exe (PyInstaller) unpacks defaults next to the code
+    DEFAULTS_DIR = os.path.join(getattr(sys, "_MEIPASS", APP_CODE_DIR), "defaults")
 SYSTEM_DIR = "/usr/share/valerie-assistant"          # legacy 2.x install (optional)
 USER_PIPER_DIR = os.path.join(DATA_DIR, "piper")
 
