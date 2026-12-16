@@ -453,7 +453,7 @@ input{width:100%;box-sizing:border-box;padding:10px;border:1px solid #262b45;bor
 #sets .card{margin:40px 16px}#sets label{display:flex;justify-content:space-between;align-items:center;padding:10px 0;border-bottom:1px solid #262b45}
 #sets select,#sets input[type=range]{width:55%;background:#161a30;color:#e7e9f5;border:1px solid #262b45;border-radius:8px;padding:6px}
 #sets input[type=checkbox]{width:22px;height:22px;margin:0}#sets label.hide{display:none}
-body.big{font-size:19px}body.big .msg{font-size:19px}
+body.inapp .bar .row{padding-right:52px}body.big{font-size:19px}body.big .msg{font-size:19px}
 </style></head><body>
 <header><b id="title">Valerie</b><div class="focus hide" id="focus">
 <a id="f-author" onclick="setFocus('author')">Author</a><a id="f-coaching" onclick="setFocus('coaching')">Coaching</a><a id="f-both" onclick="setFocus('both')">Both</a></div>
@@ -527,7 +527,7 @@ function stopAll(){talking=false;$('talk').className='';$('mic').className='';vs
 function quick(t){if(busy||paused)return;$('txt').value=t;send()}
 /* ---- phone settings ---- */
 function setOpt(k,v){opts[k]=v;try{localStorage.setItem('valopts',JSON.stringify(opts))}catch(e){}applyOpts()}
-function applyOpts(){$('rd').className=opts.read?'on':'';document.body.className=opts.big?'big':'';
+function applyOpts(){$('rd').className=opts.read?'on':'';document.body.className=(opts.big?'big':'')+(window.LWVoice||window.LWListen?' inapp':'');
 if(window.LWVoice&&opts.voice){try{LWVoice.setVoice(opts.voice)}catch(e){}}}
 function openSets(){$('s-read').checked=!!opts.read;$('s-rate').value=opts.rate;$('s-auto').checked=!!opts.auto;$('s-big').checked=!!opts.big;
 var s=$('s-voice');s.innerHTML='';var vs2=[];try{if(window.LWVoice)vs2=JSON.parse(LWVoice.voices())}catch(e){}
