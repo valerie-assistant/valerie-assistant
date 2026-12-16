@@ -93,12 +93,16 @@ class TestWidgets(TkCase):
     def test_round_button_mouse_click(self):
         hits = []
         b = theme.RoundButton(self.root, text="Go", command=lambda: hits.append(1))
-        b.pack(); self.root.update()
-        b.event_generate("<ButtonPress-1>", x=5, y=5)
-        b.event_generate("<ButtonRelease-1>", x=5, y=5)
-        self.root.update()
-        self.assertEqual(hits, [1])
-        b.destroy()
+        b.pack()
+        self.root.deiconify(); self.root.update()   # mouse events only reach a visible window
+        try:
+            b.event_generate("<ButtonPress-1>", x=5, y=5)
+            b.event_generate("<ButtonRelease-1>", x=5, y=5)
+            self.root.update()
+            self.assertEqual(hits, [1])
+        finally:
+            self.root.withdraw()
+            b.destroy()
 
     def test_toggle(self):
         var = tk.BooleanVar(value=False)
