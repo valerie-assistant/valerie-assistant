@@ -39,6 +39,27 @@ Rules:
 - **No passwords on the phone side.** Phone connectors use what Android already has (calendar/contacts providers), not stored logins.
 - **Two phones (Rebel 6 and A10e)** each keep their own list; the device name tells Valerie which one is talking.
 
+## Preferred route for phone accounts: ask Android, don't store logins
+
+The Google accounts are already signed in on the phone. Valerie's phone app should **borrow them through Android's own permission screens** instead of asking for passwords:
+
+| What | Android flow | Permission / API | Works offline? |
+|---|---|---|---|
+| Pick which Google account Valerie may use | System account picker: `AccountManager.newChooseAccountIntent(...)` with type `com.google` (Jeremy taps one account; the app sees only that one) | none extra for the picker | picker yes |
+| Read Gmail / Calendar / Drive for that account online | Google Sign-In on the phone (Credential Manager + Authorization API) asking for read-only scopes, e.g. `gmail.readonly`, `calendar.readonly`. Android shows Google's "Allow Valerie to…" screen; the token is held by Google Play services, not by Valerie | Google consent screen per scope; needs a free Google Cloud OAuth client for the app (one-time setup Jeremy does himself) | no, needs internet |
+| Phone calendar (all accounts synced to the phone) | `CalendarContract` provider | `READ_CALENDAR` (Android asks "Allow Valerie to access your calendar?") | **yes**, reads the phone's synced copy |
+| Contacts | `ContactsContract` provider | `READ_CONTACTS` | **yes** |
+| Hand off to other apps (open Gmail to a draft, start navigation, call) | ordinary Android intents; the other app does the action and Jeremy confirms there | none | depends on the app |
+
+How it degrades:
+- **Online:** the phone answers from the chosen account's Gmail/Calendar (read-only) plus the phone providers, and the laptop brain writes the reply.
+- **Offline (no internet, but the laptop is on the home Wi-Fi):** Gmail via Google is unavailable; the phone still reads its synced calendar and contacts and the laptop brain falls back to Ollama.
+- **Phone away from the laptop:** the app can't reach the brain. It says so plainly and can still read out today's calendar from the phone. No AI answer.
+
+Rules: each permission is asked only when Jeremy first switches that connector on, read-only first, nothing sent to the laptop except the short answer text for that reply, and any send/delete stays a hand-off to the real app where Jeremy taps Send himself.
+
+Order: phone calendar (offline, one permission, no Google setup) → contacts → account picker + Gmail read-only (needs the OAuth client).
+
 ## First small step (next build)
 
 **"Phone notes" in the phone settings.**
