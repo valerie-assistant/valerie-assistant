@@ -283,8 +283,8 @@ class Handler(BaseHTTPRequestHandler):
                 return self._send(404, {"error": "app not built yet"})
         if self.path == "/manifest.json":
             return self._send(200, {"name": "Valerie", "short_name": "Valerie", "start_url": "/",
-                                    "display": "standalone", "background_color": "#f6f1e7",
-                                    "theme_color": "#2f5d46"}, "application/manifest+json")
+                                    "display": "standalone", "background_color": "#0d0f1a",
+                                    "theme_color": "#12152a"}, "application/manifest+json")
         if self.path == "/api/me":
             s = self._session()
             if not s:
@@ -389,24 +389,27 @@ class Handler(BaseHTTPRequestHandler):
 PAGE = r"""<!doctype html>
 <html lang="en"><head><meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
-<meta name="theme-color" content="#2f5d46"><meta name="mobile-web-app-capable" content="yes">
+<meta name="theme-color" content="#12152a"><meta name="mobile-web-app-capable" content="yes">
 <link rel="manifest" href="/manifest.json"><title>Valerie</title>
 <style>
-html,body{height:100%}body{margin:0;background:#f6f1e7;color:#2a2620;font-family:Arial,Helvetica,sans-serif;font-size:16px}
-header{background:#2f5d46;color:#fff;padding:12px 16px;position:relative}
-.out{position:absolute;right:12px;top:12px;background:#c98a1b;color:#fff;border:0;border-radius:14px;padding:6px 12px;font-size:13px;width:auto;margin:0}header b{font-size:20px}
-.focus{margin-top:8px}.focus a{display:inline-block;padding:5px 10px;margin-right:4px;border-radius:14px;background:#3e7259;color:#fff;font-size:13px;text-decoration:none}
-.focus a.on{background:#c98a1b}
-#log{padding:12px 16px 90px}.msg{margin:8px 0;padding:10px 12px;border-radius:10px;max-width:85%;white-space:pre-wrap;word-wrap:break-word;line-height:1.35}
-.me{background:#2f5d46;color:#fff;margin-left:auto}.her{background:#fff;border:1px solid #e3d8c4}.wait{color:#6b6358;font-style:italic}
+html,body{height:100%}body{margin:0;background:#0d0f1a;color:#e7e9f5;font-family:Inter,"Segoe UI",Roboto,Arial,sans-serif;font-size:16px}
+header{background:#12152a;color:#e7e9f5;padding:12px 16px 12px 58px;position:relative;border-bottom:1px solid #262b45}
+header:before{content:"";position:absolute;left:14px;top:12px;width:30px;height:30px;border-radius:50%;background:radial-gradient(circle at 35% 35%,#22d3ee,#4f7bff 45%,#7b5cff 75%);box-shadow:0 0 14px #7b5cff99;animation:pulse 3s ease-in-out infinite}
+@keyframes pulse{0%,100%{box-shadow:0 0 8px #7b5cff66}50%{box-shadow:0 0 18px #22d3eeaa}}
+.out{position:absolute;right:12px;top:12px;background:#1b1f38;color:#e7e9f5;border:1px solid #262b45;border-radius:14px;padding:6px 12px;font-size:13px;width:auto;margin:0}header b{font-size:20px}
+.focus{margin-top:8px}.focus a{display:inline-block;padding:5px 12px;margin-right:4px;border-radius:14px;background:#1b1f38;color:#8f95bd;font-size:13px;text-decoration:none;border:1px solid #262b45}
+.focus a.on{background:#7b5cff;color:#fff;border-color:#7b5cff}
+#log{padding:12px 16px 90px}.msg{margin:8px 0;padding:10px 14px;border-radius:14px;max-width:85%;white-space:pre-wrap;word-wrap:break-word;line-height:1.4}
+.me{background:linear-gradient(135deg,#4f7bff,#7b5cff);color:#fff;margin-left:auto}.her{background:#141830;border:1px solid #262b45}.wait{color:#8f95bd;font-style:italic}
 .dots span{animation:blink 1.4s infinite both}.dots span:nth-child(2){animation-delay:.2s}.dots span:nth-child(3){animation-delay:.4s}
-@keyframes blink{0%,80%,100%{opacity:.2}40%{opacity:1}}.tools{font-size:12px;color:#6b6358;margin-top:6px}
-.wrap{overflow:hidden}.bar{position:fixed;left:0;right:0;bottom:0;background:#fff;border-top:1px solid #e3d8c4;padding:8px}
-.bar textarea{width:100%;box-sizing:border-box;height:46px;padding:8px;border:1px solid #e3d8c4;border-radius:6px;font-size:16px}
-button{padding:11px;border:0;border-radius:6px;background:#2f5d46;color:#fff;font-size:16px;width:100%;margin-top:6px}
-.card{background:#fff;border:1px solid #e3d8c4;border-radius:8px;padding:14px;margin:16px}
-input{width:100%;box-sizing:border-box;padding:10px;border:1px solid #e3d8c4;border-radius:6px;font-size:16px;margin:8px 0}
-.err{color:#8b4a2b}.hide{display:none}.small{font-size:12px;color:#6b6358;text-align:right;margin-top:4px}
+@keyframes blink{0%,80%,100%{opacity:.2}40%{opacity:1}}.tools{font-size:12px;color:#8f95bd;margin-top:6px}
+.wrap{overflow:hidden}.bar{position:fixed;left:0;right:0;bottom:0;background:#12152a;border-top:1px solid #262b45;padding:8px}
+.bar textarea{width:100%;box-sizing:border-box;height:46px;padding:10px;border:1px solid #262b45;border-radius:10px;font-size:16px;font-family:inherit;background:#161a30;color:#e7e9f5}
+.bar textarea:focus,input:focus{outline:none;border-color:#7b5cff}
+button{padding:11px;border:0;border-radius:10px;background:#7b5cff;color:#fff;font-size:16px;width:100%;margin-top:6px}
+.card{background:#141830;border:1px solid #262b45;border-radius:14px;padding:14px;margin:16px}
+input{width:100%;box-sizing:border-box;padding:10px;border:1px solid #262b45;border-radius:10px;font-size:16px;margin:8px 0;background:#161a30;color:#e7e9f5}
+.err{color:#ff6b81}.hide{display:none}.small{font-size:12px;color:#8f95bd;text-align:right;margin-top:4px}
 </style></head><body>
 <header><b id="title">Valerie</b><button id="outbtn" class="out hide" onclick="logout()">Log out</button><div class="focus hide" id="focus">
 <a id="f-author" onclick="setFocus('author')">Author</a><a id="f-coaching" onclick="setFocus('coaching')">Coaching</a><a id="f-both" onclick="setFocus('both')">Both</a></div></header>
