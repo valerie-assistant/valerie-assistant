@@ -421,8 +421,8 @@ PAGE = r"""<!doctype html>
 <meta name="theme-color" content="#12152a"><meta name="mobile-web-app-capable" content="yes">
 <link rel="manifest" href="/manifest.json"><title>Valerie</title>
 <style>
-html,body{height:100%}body{margin:0;background:#0d0f1a;color:#e7e9f5;font-family:Inter,"Segoe UI",Roboto,Arial,sans-serif;font-size:16px}
-header{background:#12152a;color:#e7e9f5;padding:12px 16px 14px 58px;min-height:58px;position:relative;border-bottom:1px solid #262b45}
+html{height:100%}body{min-height:100%;margin:0;background:#0d0f1a;color:#e7e9f5;font-family:Inter,"Segoe UI",Roboto,Arial,sans-serif;font-size:16px}
+header{background:#12152a;color:#e7e9f5;padding:12px 16px 14px 58px;min-height:58px;position:sticky;top:0;z-index:5;border-bottom:1px solid #262b45}
 header:before{content:"";position:absolute;left:14px;top:12px;width:30px;height:30px;border-radius:50%;background:radial-gradient(circle at 35% 35%,#22d3ee,#4f7bff 45%,#7b5cff 75%);box-shadow:0 0 14px #7b5cff99;animation:pulse 3s ease-in-out infinite}
 @keyframes pulse{0%,100%{box-shadow:0 0 8px #7b5cff66}50%{box-shadow:0 0 18px #22d3eeaa}}
 .out{position:absolute;right:12px;top:12px;background:#1b1f38;color:#e7e9f5;border:1px solid #262b45;border-radius:14px;padding:6px 12px;font-size:13px;width:auto;margin:0}header b{font-size:20px}
@@ -439,7 +439,7 @@ button{padding:11px;border:0;border-radius:10px;background:#7b5cff;color:#fff;fo
 .card{background:#141830;border:1px solid #262b45;border-radius:14px;padding:14px;margin:16px}
 input{width:100%;box-sizing:border-box;padding:10px;border:1px solid #262b45;border-radius:10px;font-size:16px;margin:8px 0;background:#161a30;color:#e7e9f5}
 .err{color:#ff6b81}.hide{display:none}.small{font-size:12px;color:#8f95bd;text-align:right;margin-top:4px}
-.quick{display:grid;grid-template-columns:repeat(4,1fr);gap:6px;padding:8px 12px;background:#0d0f1a;border-bottom:1px solid #262b45}
+.quick{position:sticky;top:85px;z-index:4;display:grid;grid-template-columns:repeat(4,1fr);gap:6px;padding:8px 12px;background:#0d0f1a;border-bottom:1px solid #262b45}
 .quick a{display:block;text-align:center;padding:7px 2px;border-radius:12px;background:#1b1f38;color:#e7e9f5;font-size:12.5px;text-decoration:none;border:1px solid #262b45}
 .quick a.on{background:#7b5cff;border-color:#7b5cff;color:#fff}
 .icons{position:absolute;right:12px;top:12px}.icons a{display:inline-block;margin-left:6px;padding:4px 9px;border-radius:12px;background:#1b1f38;border:1px solid #262b45;color:#e7e9f5;font-size:13px;text-decoration:none}
@@ -486,9 +486,11 @@ x.setRequestHeader('Content-Type','application/json');x.timeout=900000;x.onready
 var d={};try{d=JSON.parse(x.responseText)}catch(e){}cb(x.status,d)};x.send(b?JSON.stringify(b):null)}
 function add(text,cls){var w=document.createElement('div');w.className='wrap';var d=document.createElement('div');d.className='msg '+cls;
 d.appendChild(document.createTextNode(text));w.appendChild(d);$('log').appendChild(w);window.scrollTo(0,document.body.scrollHeight);return d}
+function pin(){var h=document.getElementsByTagName('header')[0];$('quick').style.top=h.offsetHeight+'px'}
+window.onresize=function(){if($('app').className!=='hide')pin()};
 function showFocus(f){var a=['author','coaching','both'];for(var i=0;i<a.length;i++)$('f-'+a[i]).className=a[i]===f?'on':''}
 function start(){req('GET','/api/me',null,function(s,d){if(s!==200)return;$('login').className='hide';$('app').className='';
-$('focus').className='focus';$('outbtn').className='';$('icons').className='icons';$('title').innerHTML='';$('title').appendChild(document.createTextNode(d.name));showFocus(d.focus);applyOpts();
+$('focus').className='focus';$('outbtn').className='';$('icons').className='icons';$('title').innerHTML='';$('title').appendChild(document.createTextNode(d.name));showFocus(d.focus);applyOpts();pin();
 if(!$('log').childNodes.length)add('Hi'+(d.owner?' '+d.owner:'')+', I\'m here. What do you need?','her')})}
 function login(){req('POST','/api/login',{pin:$('pin').value},function(s,d){$('pin').value='';if(s===200)start();else{$('lerr').innerHTML='';$('lerr').appendChild(document.createTextNode(d.error||'Login failed.'))}})}
 function logout(){stopAll();req('POST','/api/logout',{},function(){location.reload()})}
