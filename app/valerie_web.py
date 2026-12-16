@@ -509,13 +509,16 @@ var R=window.webkitSpeechRecognition||window.SpeechRecognition;if(!R){cb(null);r
 var r=new R();r.lang='en-US';r.interimResults=false;var got=null;r.onresult=function(e){got=e.results[0][0].transcript};
 r.onend=function(){cb(got)};r.onerror=function(){};r.start()}
 function vs(t){$('vs').innerHTML='';$('vs').appendChild(document.createTextNode(t||''))}
-function dictate(){if(paused||busy)return;if(!canListen()){alert('Voice input is not available here. Use the Valerie app or Chrome.');return}
+function stopListen(){try{if(window.LWListen&&LWListen.stop)LWListen.stop()}catch(e){}}
+window.lwListenState=function(st){if(st=='listening')vs(talking?'Listening... (say "stop talk mode" to end)':'Listening...');else if(st=='hearing')vs('Hearing you...');else if(st=='thinking')vs('Got it...')};
+function dictate(){if($('mic').className=='on'&&!talking){stopListen();$('mic').className='';vs('');return}if(paused||busy)return;if(!canListen()){alert('Voice input is not available here. Use the Valerie app or Chrome.');return}
 stopSpeak();$('mic').className='on';vs('Listening...');listen(function(t){$('mic').className='';vs('');
 if(t){var v=$('txt').value;$('txt').value=(v?v+' ':'')+t;$('txt').focus()}})}
-function toggleTalk(){if(talking){talking=false;$('talk').className='';vs('');stopSpeak();return}
+function toggleTalk(){if(talking){talking=false;$('talk').className='';$('mic').className='';vs('');stopSpeak();stopListen();return}
 if(paused)return;if(!canListen()){alert('Talk mode needs voice input: use the Valerie app or Chrome.');return}
-talking=true;$('talk').className='on';talkTurn(0)}
-function talkTurn(misses){if(!talking||paused)return;if(busy||speaking()){setTimeout(function(){talkTurn(misses)},500);return}
+var was=speaking();stopSpeak();talking=true;$('talk').className='on';vs('Talk mode on...');setTimeout(function(){talkTurn(0)},was?900:0)}
+function talkTurn(misses){if(!talking||paused)return;if(busy||speaking()){window._spk=1;vs(busy?'Valerie is thinking... (tap Talk mode to stop)':'Valerie is answering... (tap Talk mode to stop)');setTimeout(function(){talkTurn(misses)},500);return}
+if(window._spk){window._spk=0;setTimeout(function(){talkTurn(misses)},700);return}
 vs('Listening... (say "stop talk mode" to end)');$('mic').className='on';
 listen(function(t){$('mic').className='';if(!talking)return;
 if(!t){if(misses>=1){talking=false;$('talk').className='';vs('Talk mode ended (nothing heard).');return}setTimeout(function(){talkTurn(misses+1)},300);return}
@@ -525,7 +528,7 @@ setTimeout(function(){talkTurn(0)},800)})}
 function toggleRead(){setOpt('read',!opts.read);if(!opts.read)stopSpeak()}
 function togglePause(){paused=!paused;$('pz').innerHTML=paused?'Resume':'Pause';$('pz').className=paused?'on':'';
 if(paused){stopAll();add('Paused. I won\'t listen or read aloud on this phone until you tap Resume.','her')}else add('Resumed.','her')}
-function stopAll(){talking=false;$('talk').className='';$('mic').className='';vs('');stopSpeak()}
+function stopAll(){talking=false;$('talk').className='';$('mic').className='';vs('');stopSpeak();stopListen()}
 function quick(t){if(busy||paused)return;$('txt').value=t;send()}
 /* ---- phone settings ---- */
 function setOpt(k,v){opts[k]=v;try{localStorage.setItem('valopts',JSON.stringify(opts))}catch(e){}applyOpts()}
