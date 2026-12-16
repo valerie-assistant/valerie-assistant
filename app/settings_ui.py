@@ -23,15 +23,17 @@ import knowledge
 import listen
 import skills as skills_mod
 import voices
+import theme
 
-BG = "#f6f1e7"
-PANEL = "#efe6d4"
-HEADER = "#2f4a3a"
-GOLD = "#d9a441"
-AMBER = "#b8742a"
-INK = "#3b2f25"
-MUTED = "#7a6a58"
-FONT = "DejaVu Sans"
+# Midnight look (Dec 2026): colors come from theme.py; the old names stay.
+BG = theme.BG
+PANEL = theme.PANEL
+HEADER = theme.PANEL
+GOLD = theme.VIOLET
+AMBER = theme.VIOLET
+INK = theme.TEXT
+MUTED = theme.MUTED
+FONT = theme.FONT
 
 TOOL_LABELS = {
     "system_check": "Laptop health check", "open_calendar": "Open calendar app", "current_datetime": "Date & time",
@@ -73,15 +75,53 @@ def _label(parent, text, size=9, bold=False, fg=INK, **kw):
 
 
 def _btn(parent, text, cmd, primary=False):
-    return tk.Button(parent, text=text, command=cmd, relief=tk.FLAT, cursor="hand2", padx=10, pady=3,
-                     bg=AMBER if primary else PANEL, fg="white" if primary else INK, font=(FONT, 9, "bold" if primary else "normal"),
-                     activebackground=GOLD)
+    return theme.RoundButton(parent, text=text, command=cmd, kind="primary" if primary else "secondary",
+                             font=(theme.FONT, 9, "bold"), padx=12, pady=5)
 
 
 def _section(parent, title, note=None):
-    _label(parent, title, 11, True, fg=HEADER).pack(anchor="w", pady=(10, 0))
-    if note:
-        _label(parent, note, 8, fg=MUTED, wraplength=560).pack(anchor="w", pady=(0, 4))
+    return theme.section(parent, title, note, bg=parent.cget("bg"))
+
+
+def _check(parent, text="", variable=None, command=None, **_style):
+    """On/off switch in place of the old checkbox (same variable, same values)."""
+    return theme.Toggle(parent, variable=variable, text=text, command=command, bg=parent.cget("bg"))
+
+
+def _radio(parent, text="", value=None, variable=None, command=None, **_style):
+    """One choice pill in place of the old radio button (same variable, same values).
+    Several side by side read as one pill group."""
+    return theme.Segmented(parent, variable=variable, options=[(value, text)], command=command,
+                           bg=parent.cget("bg"))
+
+
+def _restyle(widget):
+    """Give classic entry/list/menu/slider widgets the dark Midnight colors."""
+    for w in [widget] + _descendants(widget):
+        cls = w.winfo_class()
+        try:
+            if cls == "Entry":
+                theme.style_entry(w)
+            elif cls == "Text":
+                theme.style_text(w)
+            elif cls == "Listbox":
+                theme.style_listbox(w)
+            elif cls == "Scale":
+                theme.style_scale(w)
+            elif cls == "Scrollbar":
+                theme.style_scrollbar(w)
+            elif cls == "Menubutton":
+                theme.style_optionmenu(w)
+        except tk.TclError:
+            pass
+
+
+def _descendants(w):
+    out = []
+    for c in w.winfo_children():
+        out.append(c)
+        out.extend(_descendants(c))
+    return out
 
 
 class SettingsWindow:
@@ -94,37 +134,53 @@ class SettingsWindow:
         self.collectors = []
         self.win = tk.Toplevel(app.root)
         self.win.title("Valerie Settings")
-        self.win.geometry("860x640")
+        self.win.geometry("900x660")
         self.win.minsize(760, 520)
         self.win.configure(bg=BG)
         self.win.transient(app.root)
 
         # bottom bar
-        bar = tk.Frame(self.win, bg=PANEL, pady=8)
+        bar = tk.Frame(self.win, bg=PANEL, pady=10)
         bar.pack(side=tk.BOTTOM, fill=tk.X)
+        tk.Frame(self.win, bg=theme.LINE, height=1).pack(side=tk.BOTTOM, fill=tk.X)
         _btn(bar, "Save", self.save, primary=True).pack(side=tk.RIGHT, padx=(6, 16))
         _btn(bar, "Cancel", self.win.destroy).pack(side=tk.RIGHT)
         self.status = tk.Label(bar, text="", bg=PANEL, fg=MUTED, font=(FONT, 8))
         self.status.pack(side=tk.LEFT, padx=16)
 
         # sidebar
-        side = tk.Frame(self.win, bg=HEADER, width=180)
+        side = tk.Frame(self.win, bg=HEADER, width=200)
         side.pack(side=tk.LEFT, fill=tk.Y)
         side.pack_propagate(False)
-        tk.Label(side, text="Settings", bg=HEADER, fg=GOLD, font=(FONT, 14, "bold"), pady=14).pack(anchor="w", padx=14)
+        tk.Label(side, text="Settings", bg=HEADER, fg=INK, font=(FONT, 15, "bold"), pady=16).pack(anchor="w", padx=16)
         self.side_btns = {}
+        self.current = None
         for name in self.PAGES:
-            b = tk.Button(side, text=name, anchor="w", relief=tk.FLAT, cursor="hand2", padx=14, pady=6,
-                          bg=HEADER, fg="#e8dcc4", activebackground="#3f604c", activeforeground="white",
-                          font=(FONT, 10), command=lambda n=name: self.show(n))
-            b.pack(fill=tk.X)
+            # Sidebar items are labels (not classic buttons): click to open, soft hover.
+            b = tk.Label(side, text=name, anchor="w", cursor="hand2", padx=14, pady=7,
+                         bg=HEADER, fg="#a3a8cc", font=(FONT, 10))
+            b.pack(fill=tk.X, padx=8, pady=1)
+            b.bind("<Button-1>", lambda e, n=name: self.show(n))
+            b.bind("<Enter>", lambda e, n=name, w=b: n != self.current and w.config(bg=theme.CHIP))
+            b.bind("<Leave>", lambda e, n=name, w=b: n != self.current and w.config(bg=HEADER))
             self.side_btns[name] = b
+
+        # search row: typing jumps to the first page that mentions the words
+        search = tk.Frame(self.win, bg=BG, padx=28, pady=14)
+        search.pack(side=tk.TOP, fill=tk.X)
+        tk.Label(search, text="\U0001F50D", bg=BG, fg=MUTED, font=(FONT, 11)).pack(side=tk.LEFT, padx=(0, 8))
+        self.search_var = tk.StringVar()
+        theme.style_entry(tk.Entry(search, textvariable=self.search_var, font=(FONT, 10))).pack(
+            side=tk.LEFT, fill=tk.X, expand=True, ipady=5)
+        self.search_hint = tk.Label(search, text="Search settings", bg=BG, fg=MUTED, font=(FONT, 9))
+        self.search_hint.pack(side=tk.LEFT, padx=(10, 0))
+        self.search_var.trace_add("write", self._on_search)
 
         # page area (scrollable)
         holder = tk.Frame(self.win, bg=BG)
         holder.pack(side=tk.LEFT, fill=tk.BOTH, expand=True)
         self.canvas = tk.Canvas(holder, bg=BG, highlightthickness=0)
-        sb = tk.Scrollbar(holder, orient="vertical", command=self.canvas.yview)
+        sb = theme.style_scrollbar(tk.Scrollbar(holder, orient="vertical", command=self.canvas.yview))
         self.canvas.configure(yscrollcommand=sb.set)
         sb.pack(side=tk.RIGHT, fill=tk.Y)
         self.canvas.pack(side=tk.LEFT, fill=tk.BOTH, expand=True)
@@ -136,10 +192,38 @@ class SettingsWindow:
         # Build every page once (so Save can collect all of them); show one.
         self.frames = {}
         for name in self.PAGES:
-            f = tk.Frame(self.canvas, bg=BG, padx=24, pady=8)
+            f = tk.Frame(self.canvas, bg=BG, padx=28, pady=4)
             getattr(self, "page_" + name.split()[0].lower().replace("&", ""))(f)
             self.frames[name] = f
+        _restyle(self.win)
+        self._index = {n: " ".join(self._texts(fr)).lower() for n, fr in self.frames.items()}
         self.show("General")
+
+    @staticmethod
+    def _texts(frame):
+        out = []
+        for w in [frame] + _descendants(frame):
+            for get in (lambda: w.cget("text"), lambda: getattr(w, "text", "")):
+                try:
+                    t = get()
+                except (tk.TclError, AttributeError):
+                    t = ""
+                if isinstance(t, str) and t:
+                    out.append(t)
+        return out
+
+    def _on_search(self, *_):
+        q = self.search_var.get().strip().lower()
+        self.search_hint.config(text="Search settings" if not q else "")
+        if len(q) < 2:
+            return
+        for name in self.PAGES:
+            if q in name.lower() or q in self._index.get(name, ""):
+                if name != self.current:
+                    self.show(name)
+                self.search_hint.config(text="\u2192 " + name)
+                return
+        self.search_hint.config(text="no match")
 
     # ------------------------------------------------------------ helpers
     def show(self, name):
@@ -149,8 +233,9 @@ class SettingsWindow:
         f.update_idletasks()
         self.canvas.configure(scrollregion=self.canvas.bbox("all"))
         self.canvas.yview_moveto(0)
+        self.current = name
         for n, b in self.side_btns.items():
-            b.config(bg=GOLD if n == name else HEADER, fg=INK if n == name else "#e8dcc4",
+            b.config(bg="#221d4a" if n == name else HEADER, fg="#ffffff" if n == name else "#a3a8cc",
                      font=(FONT, 10, "bold" if n == name else "normal"))
 
     def note(self, text):
@@ -168,8 +253,10 @@ class SettingsWindow:
         _section(f, "AI brain", "Ollama runs on this laptop for free. The cloud options need your own API key (Calendar & Cloud page).")
         prov = tk.StringVar(value=c.get("active_provider", "ollama"))
         row = tk.Frame(f, bg=BG); row.pack(anchor="w")
-        for val, lab in [("ollama", "Local (Ollama)"), ("omniroute", "OmniRoute (free models)"), ("anthropic", "Claude"), ("openai", "ChatGPT"), ("gemini", "Gemini"), ("perplexity", "Perplexity (web-grounded)")]:
-            tk.Radiobutton(row, text=lab, value=val, variable=prov, bg=BG, font=(FONT, 9)).pack(side=tk.LEFT, padx=(0, 10))
+        for i, (val, lab) in enumerate([("ollama", "Local (Ollama)"), ("omniroute", "OmniRoute (free models)"), ("anthropic", "Claude"), ("openai", "ChatGPT"), ("gemini", "Gemini"), ("perplexity", "Perplexity (web-grounded)")]):
+            if i == 3:   # two rows of three so the choices fit the page
+                row = tk.Frame(f, bg=BG); row.pack(anchor="w", pady=(4, 0))
+            _radio(row, text=lab, value=val, variable=prov, bg=BG, font=(FONT, 9)).pack(side=tk.LEFT, padx=(0, 10))
         _label(f, "Local model (tool-calling: qwen2.5:3b, qwen2.5:1.5b = faster, qwen2.5:7b = smarter)", 8, fg=MUTED).pack(anchor="w", pady=(6, 0))
         model = tk.Entry(f, width=24); model.insert(0, c.get("ollama", {}).get("model", "qwen2.5:3b")); model.pack(anchor="w")
 
@@ -179,7 +266,7 @@ class SettingsWindow:
         notify_v = tk.StringVar(value=ncfg.get("method", "desktop"))
         row = tk.Frame(f, bg=BG); row.pack(anchor="w")
         for val, lab in [("ntfy", "Phone (ntfy, free)"), ("desktop", "Desktop pop-ups"), ("none", "Off")]:
-            tk.Radiobutton(row, text=lab, value=val, variable=notify_v, bg=BG, font=(FONT, 9)).pack(side=tk.LEFT, padx=(0, 10))
+            _radio(row, text=lab, value=val, variable=notify_v, bg=BG, font=(FONT, 9)).pack(side=tk.LEFT, padx=(0, 10))
 
         _section(f, "Custom instructions", "Who Valerie is and how she should work - like Custom Instructions in ChatGPT/Claude.")
         persona = tk.Text(f, height=7, width=70, wrap=tk.WORD, font=(FONT, 9))
@@ -193,7 +280,7 @@ class SettingsWindow:
         _label(row, "Focus when Valerie opens", 9, width=22).pack(side=tk.LEFT)
         focus_v = tk.StringVar(value=c.get("focus", "both"))
         for v_, t_ in [("both", "All")] + [(w, _ws.label(c, w)) for w in _ws.all_ids(c)]:
-            tk.Radiobutton(row, text=t_, value=v_, variable=focus_v, bg=BG).pack(side=tk.LEFT)
+            _radio(row, text=t_, value=v_, variable=focus_v, bg=BG).pack(side=tk.LEFT)
 
         _section(f, "Behavior")
         a, t = c.get("assistant", {}), c.get("talk", {})
@@ -203,12 +290,12 @@ class SettingsWindow:
         for var, lab in [(speak, "Read replies aloud (same as the Voice button)"),
                          (talk_start, "Open in Talk mode (hands-free)"),
                          (wake, "Talk mode: after a minute of quiet, only answer when I say \"Valerie, ...\"")]:
-            tk.Checkbutton(f, text=lab, variable=var, bg=BG, font=(FONT, 9)).pack(anchor="w")
+            _check(f, text=lab, variable=var, bg=BG, font=(FONT, 9)).pack(anchor="w")
         _label(f, "After I report on emails you asked about:", 9).pack(anchor="w", pady=(8, 0))
         after = tk.StringVar(value=c.get("mail_after_report", "trash"))
         for val, lab in [("trash", "Mark read and move to Trash (keeps anything waiting on you; 'undo' brings them back)"),
                          ("read", "Only mark them read"), ("off", "Leave them alone")]:
-            tk.Radiobutton(f, text=lab, value=val, variable=after, bg=BG, font=(FONT, 9)).pack(anchor="w", padx=12)
+            _radio(f, text=lab, value=val, variable=after, bg=BG, font=(FONT, 9)).pack(anchor="w", padx=12)
 
         def collect():
             c["active_provider"] = prov.get()
@@ -260,15 +347,15 @@ class SettingsWindow:
         _section(f, "Microphone", "Speech-to-text runs on this laptop (faster-whisper).")
         sc = c.setdefault("speech_input", {})
         mic = tk.BooleanVar(value=sc.get("enabled", True))
-        tk.Checkbutton(f, text="Enable the microphone (MIC, Hold to Talk, Talk mode)", variable=mic, bg=BG).pack(anchor="w")
+        _check(f, text="Enable the microphone (MIC, Hold to Talk, Talk mode)", variable=mic, bg=BG).pack(anchor="w")
         size = tk.StringVar(value=sc.get("model_size", "tiny"))
         row = tk.Frame(f, bg=BG); row.pack(anchor="w")
         _label(row, "Recognition model: ").pack(side=tk.LEFT)
         for v, lab in [("tiny", "tiny (fastest)"), ("base", "base (more accurate)"), ("small", "small (slow)")]:
-            tk.Radiobutton(row, text=lab, value=v, variable=size, bg=BG).pack(side=tk.LEFT)
+            _radio(row, text=lab, value=v, variable=size, bg=BG).pack(side=tk.LEFT)
         missing = listen.missing_pieces()
         if missing:
-            _label(f, f"Missing: {', '.join(missing)}", 8, fg="#8a2a2a").pack(anchor="w")
+            _label(f, f"Missing: {', '.join(missing)}", 8, fg=theme.DANGER).pack(anchor="w")
 
         def collect():
             vc.update(model=vvar.get(), length_scale=rate.get(), noise_scale=expr.get())
@@ -287,7 +374,7 @@ class SettingsWindow:
         row = tk.Frame(f, bg=BG); row.pack(anchor="w")
         _label(row, "Get mail from: ", 9, True).pack(side=tk.LEFT)
         for v, lab in [("auto", "Auto"), ("server", "Mail server only"), ("thunderbird", "Thunderbird only")]:
-            tk.Radiobutton(row, text=lab, value=v, variable=src, bg=BG).pack(side=tk.LEFT, padx=(0, 8))
+            _radio(row, text=lab, value=v, variable=src, bg=BG).pack(side=tk.LEFT, padx=(0, 8))
         _label(f, "Auto = live from the mail server when a password is set, otherwise Thunderbird's downloaded mail. "
                "Several wrong passwords can get you temporarily blocked by a mail server - test once.", 8, fg=MUTED,
                wraplength=560).pack(anchor="w")
@@ -329,7 +416,7 @@ class SettingsWindow:
                 kd = tk.Entry(box, width=58); kd.insert(0, "; ".join(wsd.get("knowledge_dirs", [])))
                 kd.grid(row=r, column=1, columnspan=3, sticky="w"); r += 1
                 en = tk.BooleanVar(value=mc.get("enabled", False))
-                tk.Checkbutton(box, text="Use the mail server directly (read live, send, mark read, delete)", variable=en,
+                _check(box, text="Use the mail server directly (read live, send, mark read, delete)", variable=en,
                                bg=BG).grid(row=r, column=0, columnspan=4, sticky="w"); r += 1
                 mfields = [("address", "Email address", False), ("username", "Login (blank = address)", False),
                            ("password", "Password", True), ("from_name", "Name on sent mail", False),
@@ -441,7 +528,7 @@ class SettingsWindow:
         wrap = tk.Frame(f, bg=BG); wrap.pack(fill=tk.X)
         lb = tk.Listbox(wrap, height=12, width=34, font=(FONT, 9), activestyle="none", selectbackground=GOLD)
         lb.pack(side=tk.LEFT, fill=tk.Y)
-        detail = tk.Text(wrap, height=12, width=46, wrap=tk.WORD, font=(FONT, 8), bg="white", state="disabled")
+        detail = tk.Text(wrap, height=12, width=46, wrap=tk.WORD, font=(FONT, 8), bg=theme.INPUT, state="disabled")
         detail.pack(side=tk.LEFT, padx=(8, 0), fill=tk.BOTH, expand=True)
         state = {"skills": {}}
 
@@ -548,9 +635,9 @@ class SettingsWindow:
         wrap = tk.Frame(f, bg=BG); wrap.pack(fill=tk.X)
         lb = tk.Listbox(wrap, height=8, width=38, font=(FONT, 9), activestyle="none", selectbackground=GOLD)
         lb.pack(side=tk.LEFT, fill=tk.Y)
-        detail = tk.Text(wrap, height=8, width=44, wrap=tk.WORD, font=(FONT, 8), bg="white", state="disabled")
+        detail = tk.Text(wrap, height=8, width=44, wrap=tk.WORD, font=(FONT, 8), bg=theme.INPUT, state="disabled")
         detail.pack(side=tk.LEFT, padx=(8, 0), fill=tk.BOTH, expand=True)
-        out = tk.Text(f, height=6, width=84, wrap=tk.WORD, font=(FONT, 8), bg="white", state="disabled")
+        out = tk.Text(f, height=6, width=84, wrap=tk.WORD, font=(FONT, 8), bg=theme.INPUT, state="disabled")
         state = {"items": []}
         cdir = conn_mod.CONNECTORS_DIR
         os.makedirs(cdir, exist_ok=True)
@@ -694,7 +781,7 @@ class SettingsWindow:
         vars_ = {}
         for i, (k, lab) in enumerate(TOOL_LABELS.items()):
             v = tk.BooleanVar(value=en.get(k, True))
-            tk.Checkbutton(grid, text=lab, variable=v, bg=BG, font=(FONT, 9)).grid(row=i // 2, column=i % 2, sticky="w", padx=(0, 30))
+            _check(grid, text=lab, variable=v, bg=BG, font=(FONT, 9)).grid(row=i // 2, column=i % 2, sticky="w", padx=(0, 30))
             vars_[k] = v
 
         def collect():
@@ -746,7 +833,7 @@ class SettingsWindow:
                     tzvar.set(reminders.eco_tz(eco.get(), self.cfg))
             import workspaces as W
             for v, t in [(w, W.label(self.cfg, w)) for w in W.all_ids(self.cfg)] + [("both", "All"), ("none", "Personal")]:
-                tk.Radiobutton(er, text=t, value=v, variable=eco, bg=BG, command=eco_changed).pack(side=tk.LEFT)
+                _radio(er, text=t, value=v, variable=eco, bg=BG, command=eco_changed).pack(side=tk.LEFT)
             row += 1
             lab("Action")
             act = tk.StringVar(value=item.get("action", "speak"))
@@ -770,14 +857,14 @@ class SettingsWindow:
             rep = tk.StringVar(value=item.get("repeat", "daily"))
             rr = tk.Frame(g, bg=BG); rr.grid(row=row, column=1, sticky="w")
             for v in reminders.REPEATS:
-                tk.Radiobutton(rr, text="once" if v == "none" else v, value=v, variable=rep, bg=BG).pack(side=tk.LEFT)
+                _radio(rr, text="once" if v == "none" else v, value=v, variable=rep, bg=BG).pack(side=tk.LEFT)
             row += 1
             lab("Weekday (weekly)")
             wd = tk.StringVar(value=reminders.WEEKDAYS[int(item.get("weekday", 0))].title())
             tk.OptionMenu(g, wd, *[w.title() for w in reminders.WEEKDAYS]).grid(row=row, column=1, sticky="w"); row += 1
             lab("Date (once, YYYY-MM-DD)"); dt = tk.Entry(g, width=12); dt.insert(0, item.get("date") or ""); dt.grid(row=row, column=1, sticky="w"); row += 1
             en = tk.BooleanVar(value=item.get("enabled", True))
-            tk.Checkbutton(g, text="Enabled", variable=en, bg=BG).grid(row=row, column=1, sticky="w"); row += 1
+            _check(g, text="Enabled", variable=en, bg=BG).grid(row=row, column=1, sticky="w"); row += 1
             preview = _label(d, "", 8, fg=HEADER); preview.pack(anchor="w", pady=(6, 0))
 
             def gather():
