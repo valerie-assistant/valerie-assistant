@@ -351,6 +351,11 @@ class Handler(BaseHTTPRequestHandler):
                 return self._send(400, {"error": "Say something first."})
             focus = s.get("focus", "both")
             hist = s["histories"][focus]
+            # Quick commands answered here, without the AI model (same text as the desktop window).
+            if msg.lower() in ("/skills", "/help"):
+                reply = _quick_command(msg.lower())
+                hist.extend([{"role": "user", "content": msg}, {"role": "assistant", "content": reply}])
+                return self._send(200, {"reply": reply, "tools": []})
             # Owner approval for free jobs: handled here, outside the AI model, so it can't approve itself.
             import re as _re
             import va_extras
@@ -388,6 +393,28 @@ class Handler(BaseHTTPRequestHandler):
         self._send(404, {"error": "not found"})
 
 
+PHONE_HELP = ("On this phone you can:\n"
+              "- type or tap the mic to dictate, then Send\n"
+              "- Talk mode: talk hands-free; she listens, answers out loud and listens again (say \"stop talk mode\")\n"
+              "- Read: read every reply aloud, or tap \u25B6 Read aloud under one reply\n"
+              "- quick buttons: Check-in, Email, Waiting on me, Calendar, System check, Skills\n"
+              "- Pause: stop listening and reading aloud on this phone until you tap Resume\n"
+              "- \u2699: phone settings (voice, speed, large text)\n"
+              "- Author / Coaching / Both: which work area she uses")
+
+
+def _quick_command(cmd):
+    if cmd == "/skills":
+        try:
+            import skills as skills_mod
+            sk = skills_mod.load_skills()
+            lines = [f"/{v['name']} - {v['description']}" for v in sk.values()] or ["(no skills yet)"]
+        except Exception as e:  # keep the chat working even if a skill file is broken
+            lines = [f"(couldn't load skills: {e})"]
+        return "Skills:\n" + "\n".join(lines)
+    return PHONE_HELP
+
+
 PAGE = r"""<!doctype html>
 <html lang="en"><head><meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
@@ -395,7 +422,7 @@ PAGE = r"""<!doctype html>
 <link rel="manifest" href="/manifest.json"><title>Valerie</title>
 <style>
 html,body{height:100%}body{margin:0;background:#0d0f1a;color:#e7e9f5;font-family:Inter,"Segoe UI",Roboto,Arial,sans-serif;font-size:16px}
-header{background:#12152a;color:#e7e9f5;padding:12px 16px 12px 58px;position:relative;border-bottom:1px solid #262b45}
+header{background:#12152a;color:#e7e9f5;padding:12px 16px 14px 58px;min-height:58px;position:relative;border-bottom:1px solid #262b45}
 header:before{content:"";position:absolute;left:14px;top:12px;width:30px;height:30px;border-radius:50%;background:radial-gradient(circle at 35% 35%,#22d3ee,#4f7bff 45%,#7b5cff 75%);box-shadow:0 0 14px #7b5cff99;animation:pulse 3s ease-in-out infinite}
 @keyframes pulse{0%,100%{box-shadow:0 0 8px #7b5cff66}50%{box-shadow:0 0 18px #22d3eeaa}}
 .out{position:absolute;right:12px;top:12px;background:#1b1f38;color:#e7e9f5;border:1px solid #262b45;border-radius:14px;padding:6px 12px;font-size:13px;width:auto;margin:0}header b{font-size:20px}
@@ -412,16 +439,47 @@ button{padding:11px;border:0;border-radius:10px;background:#7b5cff;color:#fff;fo
 .card{background:#141830;border:1px solid #262b45;border-radius:14px;padding:14px;margin:16px}
 input{width:100%;box-sizing:border-box;padding:10px;border:1px solid #262b45;border-radius:10px;font-size:16px;margin:8px 0;background:#161a30;color:#e7e9f5}
 .err{color:#ff6b81}.hide{display:none}.small{font-size:12px;color:#8f95bd;text-align:right;margin-top:4px}
+.quick{display:grid;grid-template-columns:repeat(4,1fr);gap:6px;padding:8px 12px;background:#0d0f1a;border-bottom:1px solid #262b45}
+.quick a{display:block;text-align:center;padding:7px 2px;border-radius:12px;background:#1b1f38;color:#e7e9f5;font-size:12.5px;text-decoration:none;border:1px solid #262b45}
+.quick a.on{background:#7b5cff;border-color:#7b5cff;color:#fff}
+.icons{position:absolute;right:12px;top:12px}.icons a{display:inline-block;margin-left:6px;padding:4px 9px;border-radius:12px;background:#1b1f38;border:1px solid #262b45;color:#e7e9f5;font-size:13px;text-decoration:none}
+.icons a.on{background:#1f7a4d;border-color:#1f7a4d}
+.row{display:flex;gap:6px;margin-top:6px}.row button{margin-top:0}
+#mic{width:64px;flex:none;background:#1b1f38;border:1px solid #262b45}#mic.on{background:#e5484d;border-color:#e5484d}
+#talk{width:auto;flex:none;padding:11px 12px;background:#1b1f38;border:1px solid #262b45;font-size:14px}#talk.on{background:#22d3ee;border-color:#22d3ee;color:#0d0f1a}
+.vstate{font-size:12px;color:#22d3ee;min-height:14px;margin:2px 2px 0}
+.say{display:block;margin-top:6px;font-size:12px;color:#22d3ee;text-decoration:none}
+#sets{position:fixed;left:0;right:0;top:0;bottom:0;background:rgba(5,6,12,.75);z-index:9;overflow:auto}
+#sets .card{margin:40px 16px}#sets label{display:flex;justify-content:space-between;align-items:center;padding:10px 0;border-bottom:1px solid #262b45}
+#sets select,#sets input[type=range]{width:55%;background:#161a30;color:#e7e9f5;border:1px solid #262b45;border-radius:8px;padding:6px}
+#sets input[type=checkbox]{width:22px;height:22px;margin:0}#sets label.hide{display:none}
+body.big{font-size:19px}body.big .msg{font-size:19px}
 </style></head><body>
-<header><b id="title">Valerie</b><button id="outbtn" class="out hide" onclick="logout()">Log out</button><div class="focus hide" id="focus">
-<a id="f-author" onclick="setFocus('author')">Author</a><a id="f-coaching" onclick="setFocus('coaching')">Coaching</a><a id="f-both" onclick="setFocus('both')">Both</a></div></header>
+<header><b id="title">Valerie</b><div class="focus hide" id="focus">
+<a id="f-author" onclick="setFocus('author')">Author</a><a id="f-coaching" onclick="setFocus('coaching')">Coaching</a><a id="f-both" onclick="setFocus('both')">Both</a></div>
+<div class="icons hide" id="icons"><a id="rd" onclick="toggleRead()">&#128264; Read</a><a onclick="openSets()">&#9881;</a><a id="outbtn" class="hide" onclick="logout()">Log out</a></div></header>
 <div id="login" class="card"><p>Enter your Valerie PIN.</p><input id="pin" type="password" autocomplete="off" autocapitalize="off" autocorrect="off" spellcheck="false">
 <button onclick="login()">Unlock</button><p id="lerr" class="err"></p></div>
-<div id="app" class="hide"><div id="log"></div>
-<div class="bar"><textarea id="txt" placeholder="Talk to Valerie..."></textarea><button id="send" onclick="send()">Send</button>
+<div id="app" class="hide"><div class="quick" id="quick">
+<a onclick="quick('Do my check-in: new email, anything waiting on my decision, today\'s calendar and any system problems. Keep it short.')">Check-in</a>
+<a onclick="quick('check my email')">Email</a><a onclick="quick('what needs my decision')">Waiting on me</a>
+<a onclick="quick('what\'s on my calendar today?')">Calendar</a><a onclick="quick('system check')">System check</a>
+<a onclick="quick('/skills')">Skills</a><a id="pz" onclick="togglePause()">Pause</a><a onclick="quick('/help')">Help</a></div>
+<div id="log"></div>
+<div class="bar"><textarea id="txt" placeholder="Talk to Valerie..."></textarea><div class="vstate" id="vs"></div>
+<div class="row"><button id="mic" onclick="dictate()">&#127908;</button><button id="send" onclick="send()">Send</button><button id="talk" onclick="toggleTalk()">Talk mode</button></div>
 </div></div>
+<div id="sets" class="hide"><div class="card"><h3 style="margin-top:0">Phone settings</h3>
+<label>Read replies aloud <input type="checkbox" id="s-read" onchange="setOpt('read',this.checked)"></label>
+<label>Speech speed <input type="range" id="s-rate" min="0.6" max="1.6" step="0.1" onchange="setOpt('rate',this.value)"></label>
+<label id="s-vrow">Voice <select id="s-voice" onchange="setOpt('voice',this.value)"></select></label>
+<label>Talk mode sends what I say right away <input type="checkbox" id="s-auto" onchange="setOpt('auto',this.checked)"></label>
+<label>Large text <input type="checkbox" id="s-big" onchange="setOpt('big',this.checked)"></label>
+<p class="small" style="text-align:left">These settings stay on this phone. Brain, mail and everything else are set in Valerie on the computer.</p>
+<button onclick="closeSets()">Done</button></div></div>
 <script>
-var busy=false;
+var busy=false,paused=false,talking=false,opts={read:false,rate:'1',voice:'',auto:true,big:false};
+try{var so=JSON.parse(localStorage.getItem('valopts')||'{}');for(var k in so)opts[k]=so[k]}catch(e){}
 function $(i){return document.getElementById(i)}
 function req(m,u,b,cb){var x=new XMLHttpRequest();x.open(m,u,true);x.setRequestHeader('X-Valerie','1');
 x.setRequestHeader('Content-Type','application/json');x.timeout=900000;x.onreadystatechange=function(){if(x.readyState!==4)return;
@@ -430,12 +488,54 @@ function add(text,cls){var w=document.createElement('div');w.className='wrap';va
 d.appendChild(document.createTextNode(text));w.appendChild(d);$('log').appendChild(w);window.scrollTo(0,document.body.scrollHeight);return d}
 function showFocus(f){var a=['author','coaching','both'];for(var i=0;i<a.length;i++)$('f-'+a[i]).className=a[i]===f?'on':''}
 function start(){req('GET','/api/me',null,function(s,d){if(s!==200)return;$('login').className='hide';$('app').className='';
-$('focus').className='focus';$('outbtn').className='out';$('title').innerHTML='';$('title').appendChild(document.createTextNode(d.name));showFocus(d.focus);
+$('focus').className='focus';$('outbtn').className='';$('icons').className='icons';$('title').innerHTML='';$('title').appendChild(document.createTextNode(d.name));showFocus(d.focus);applyOpts();
 if(!$('log').childNodes.length)add('Hi'+(d.owner?' '+d.owner:'')+', I\'m here. What do you need?','her')})}
 function login(){req('POST','/api/login',{pin:$('pin').value},function(s,d){$('pin').value='';if(s===200)start();else{$('lerr').innerHTML='';$('lerr').appendChild(document.createTextNode(d.error||'Login failed.'))}})}
-function logout(){req('POST','/api/logout',{},function(){location.reload()})}
+function logout(){stopAll();req('POST','/api/logout',{},function(){location.reload()})}
 function setFocus(f){req('POST','/api/focus',{focus:f},function(s,d){if(s===200)showFocus(d.focus)})}
-function send(){if(busy)return;var t=$('txt').value.replace(/^\s+|\s+$/g,'');if(!t)return;$('txt').value='';add(t,'me');
+/* ---- voice out: the phone's own voice (app bridge) or the browser's ---- */
+function canSpeak(){return !!(window.LWVoice||window.speechSynthesis)}
+function speak(t){if(!t||!canSpeak())return;t=t.replace(/[*#_`>]/g,'').substring(0,3000);
+if(window.LWVoice){try{LWVoice.rate(parseFloat(opts.rate)||1)}catch(e){}LWVoice.speak(t)}
+else{var u=new SpeechSynthesisUtterance(t);u.rate=parseFloat(opts.rate)||1;speechSynthesis.speak(u)}}
+function speaking(){try{return window.LWVoice?LWVoice.speaking():(window.speechSynthesis&&speechSynthesis.speaking)}catch(e){return false}}
+function stopSpeak(){try{if(window.LWVoice)LWVoice.stop();else if(window.speechSynthesis)speechSynthesis.cancel()}catch(e){}}
+/* ---- voice in: the phone's speech recognizer (app bridge) or the browser's ---- */
+function canListen(){return !!(window.LWListen||window.webkitSpeechRecognition||window.SpeechRecognition)}
+function listen(cb){if(window.LWListen){window.lwHeard=function(t){window.lwHeard=null;cb(t)};LWListen.listen();return}
+var R=window.webkitSpeechRecognition||window.SpeechRecognition;if(!R){cb(null);return}
+var r=new R();r.lang='en-US';r.interimResults=false;var got=null;r.onresult=function(e){got=e.results[0][0].transcript};
+r.onend=function(){cb(got)};r.onerror=function(){};r.start()}
+function vs(t){$('vs').innerHTML='';$('vs').appendChild(document.createTextNode(t||''))}
+function dictate(){if(paused||busy)return;if(!canListen()){alert('Voice input is not available here. Use the Valerie app or Chrome.');return}
+stopSpeak();$('mic').className='on';vs('Listening...');listen(function(t){$('mic').className='';vs('');
+if(t){var v=$('txt').value;$('txt').value=(v?v+' ':'')+t;$('txt').focus()}})}
+function toggleTalk(){if(talking){talking=false;$('talk').className='';vs('');stopSpeak();return}
+if(paused)return;if(!canListen()){alert('Talk mode needs voice input: use the Valerie app or Chrome.');return}
+talking=true;$('talk').className='on';talkTurn(0)}
+function talkTurn(misses){if(!talking||paused)return;if(busy||speaking()){setTimeout(function(){talkTurn(misses)},500);return}
+vs('Listening... (say "stop talk mode" to end)');$('mic').className='on';
+listen(function(t){$('mic').className='';if(!talking)return;
+if(!t){if(misses>=1){talking=false;$('talk').className='';vs('Talk mode ended (nothing heard).');return}setTimeout(function(){talkTurn(misses+1)},300);return}
+if(/^\s*(stop|end|exit)\s+talk\s*mode/i.test(t)){talking=false;$('talk').className='';vs('Talk mode ended.');return}
+if(opts.auto){$('txt').value=t;vs('');send(true)}else{$('txt').value=t;vs('Tap Send, or Talk mode again.');talking=false;$('talk').className=''}
+setTimeout(function(){talkTurn(0)},800)})}
+function toggleRead(){setOpt('read',!opts.read);if(!opts.read)stopSpeak()}
+function togglePause(){paused=!paused;$('pz').innerHTML=paused?'Resume':'Pause';$('pz').className=paused?'on':'';
+if(paused){stopAll();add('Paused. I won\'t listen or read aloud on this phone until you tap Resume.','her')}else add('Resumed.','her')}
+function stopAll(){talking=false;$('talk').className='';$('mic').className='';vs('');stopSpeak()}
+function quick(t){if(busy||paused)return;$('txt').value=t;send()}
+/* ---- phone settings ---- */
+function setOpt(k,v){opts[k]=v;try{localStorage.setItem('valopts',JSON.stringify(opts))}catch(e){}applyOpts()}
+function applyOpts(){$('rd').className=opts.read?'on':'';document.body.className=opts.big?'big':'';
+if(window.LWVoice&&opts.voice){try{LWVoice.setVoice(opts.voice)}catch(e){}}}
+function openSets(){$('s-read').checked=!!opts.read;$('s-rate').value=opts.rate;$('s-auto').checked=!!opts.auto;$('s-big').checked=!!opts.big;
+var s=$('s-voice');s.innerHTML='';var vs2=[];try{if(window.LWVoice)vs2=JSON.parse(LWVoice.voices())}catch(e){}
+if(!vs2.length){$('s-vrow').className='hide'}else{$('s-vrow').className='';for(var i=0;i<vs2.length;i++){var o=document.createElement('option');
+o.value=vs2[i].name;o.appendChild(document.createTextNode(vs2[i].country+' '+(i+1)+(vs2[i].network?' (natural)':'')));if(vs2[i].name===opts.voice)o.selected=true;s.appendChild(o)}}
+$('sets').className=''}
+function closeSets(){$('sets').className='hide'}
+function send(fromTalk){if(busy)return;var t=$('txt').value.replace(/^\s+|\s+$/g,'');if(!t)return;$('txt').value='';add(t,'me');
 var w=add('','her wait');busy=true;$('send').innerHTML='Waiting...';
 w.innerHTML='<span class="stg">Reading your message</span><span class="dots"><span>.</span><span>.</span><span>.</span></span> <span class="sec"></span>';
 var t0=new Date().getTime();
@@ -444,9 +544,13 @@ var tick=setInterval(function(){var sec=Math.round((new Date().getTime()-t0)/100
 var poll=setInterval(function(){req('GET','/api/progress',null,function(st,p){if(st!==200||!p.busy)return;
   var e=w.getElementsByTagName('span');for(var i=0;i<e.length;i++)if(e[i].className==='stg'){e[i].innerHTML='';e[i].appendChild(document.createTextNode(p.stage))}})},2500);
 req('POST','/api/chat',{message:t},function(s,d){clearInterval(tick);clearInterval(poll);busy=false;$('send').innerHTML='Send';w.className='msg her';w.innerHTML='';
-if(s===401){location.reload();return}w.appendChild(document.createTextNode(s===200?d.reply:(d.error||'Valerie could not answer.')));
-if(s===200&&d.tools&&d.tools.length){var g=document.createElement('div');g.className='tools';g.appendChild(document.createTextNode('\uD83D\uDD27 Used: '+d.tools.join(', ')));w.appendChild(g)}})}
+if(s===401){location.reload();return}var rep=s===200?d.reply:(d.error||'Valerie could not answer.');w.appendChild(document.createTextNode(rep));
+if(s===200&&d.tools&&d.tools.length){var g=document.createElement('div');g.className='tools';g.appendChild(document.createTextNode('🔧 Used: '+d.tools.join(', ')));w.appendChild(g)}
+if(canSpeak()){var a=document.createElement('a');a.className='say';a.href='#';a.appendChild(document.createTextNode('▶ Read aloud'));
+a.onclick=function(){stopSpeak();speak(rep);return false};w.appendChild(a)}
+if(!paused&&(opts.read||(fromTalk===true&&talking)))speak(rep)})}
 $('txt').onkeydown=function(e){e=e||window.event;if((e.keyCode===13)&&!e.shiftKey){if(e.preventDefault)e.preventDefault();send()}};
+$('pin').onkeydown=function(e){e=e||window.event;if(e.keyCode===13){if(e.preventDefault)e.preventDefault();login()}};
 req('GET','/api/me',null,function(s){if(s===200)start()});
 </script></body></html>
 """
