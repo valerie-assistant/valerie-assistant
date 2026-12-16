@@ -168,8 +168,8 @@ class RoundButton(tk.Canvas):
             pass
 
     def _on_release(self, event):
-        if self._state == "normal" and self._command:
-            # check if click is inside bounds
+        inside = 0 <= event.x <= self.winfo_width() and 0 <= event.y <= self.winfo_height()
+        if self._state == "normal" and self._command and inside:
             self._command()
 
     def _on_configure(self, event):
@@ -222,6 +222,9 @@ class RoundButton(tk.Canvas):
         res = super().configure(**kw)
         if redraw_needed:
             self._update_colors()
+            if self._custom_width is None:   # grow/shrink with new text or font
+                super().configure(width=self._f.measure(self._text) + 2 * self._padx,
+                                  height=self._f.metrics("linespace") + 2 * self._pady)
             self._redraw()
         return res
 

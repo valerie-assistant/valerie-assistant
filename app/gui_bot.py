@@ -42,6 +42,7 @@ import workspaces as ws
 import skills as skills_mod
 import voices
 import va_worker
+import theme
 from brain import run_agent_loop
 
 # Piper lives in the user's own folder on new installs (downloaded by the
@@ -52,15 +53,17 @@ BUNDLED_PIPER = os.path.join(PIPER_DIR, "piper")
 VENV_PIPER = os.path.join(cfg_mod.SYSTEM_DIR, "venv", "bin", "piper")
 
 # Warm earth-tone palette (deep green, amber, gold, warm neutrals).
-BG = "#f6f1e7"          # warm parchment
-PANEL = "#efe6d4"       # light sand
-HEADER = "#2f4a3a"      # deep forest green
-GOLD = "#d9a441"        # amber gold
-AMBER = "#b8742a"       # burnt amber (buttons)
-INK = "#3b2f25"         # dark warm brown text
-MUTED = "#7a6a58"
-YOU_BUBBLE = "#e4ecdf"  # soft sage
-BOT_BUBBLE = "#fbf3e2"  # cream
+# Midnight look (Dec 2026): colors come from theme.py. The old names stay so
+# the rest of the file reads the same.
+BG = theme.BG             # deep navy
+PANEL = theme.PANEL       # header / bars
+HEADER = theme.PANEL
+GOLD = theme.VIOLET       # accent
+AMBER = theme.VIOLET      # primary buttons
+INK = theme.TEXT          # main text
+MUTED = theme.MUTED
+YOU_BUBBLE = theme.YOU_BUBBLE
+BOT_BUBBLE = theme.BOT_BUBBLE
 FONT = "DejaVu Sans"
 
 HELP_TEXT = (
@@ -158,7 +161,10 @@ def _piper_bin():
 
 class ValerieAssistantGUI:
     def __init__(self, root):
+        global FONT
         self.root = root
+        FONT = theme.pick_font(root)       # Inter if installed
+        theme.apply_root_defaults(root)
         self.root.title("Valerie Local Assistant")
         self.root.geometry("560x860")
         self.root.configure(bg=BG)
@@ -343,7 +349,7 @@ class ValerieAssistantGUI:
         self.mic_btn.pack(side=tk.LEFT, in_=self.voice_row, fill=tk.X, expand=True)
         self.talk_btn.pack(side=tk.LEFT, in_=self.voice_row, fill=tk.X, expand=True, padx=(6, 0))
         self.chat_frame.pack(padx=16, pady=(10, 0), fill=tk.BOTH, expand=True, before=self.bottom)
-        self.talk_btn.config(text="Talk mode (hands-free)", bg=HEADER)
+        self.talk_btn.config(text="Talk mode (hands-free)", bg=theme.CHIP)
         self.chat_log.see(tk.END)
 
     def toggle_talk_mode(self):
@@ -351,6 +357,28 @@ class ValerieAssistantGUI:
 
     def _voice_state(self, text):
         self.voice_status.config(text=text)
+        self._orb(self._orb_state_for(text))
+
+    @staticmethod
+    def _orb_state_for(text):
+        """Map a Talk-mode status line to the header orb's animation."""
+        low = text.lower()
+        if "thinking" in low or "transcrib" in low:
+            return "thinking"
+        if low.startswith("speaking"):
+            return "speaking"
+        if low.startswith("paused"):
+            return "off"
+        if "listening" in low or low.startswith(("heard", "got it")):
+            return "listening"
+        return "ready"
+
+    def _orb(self, state):
+        """Set the header orb; never lets a drawing problem reach the caller."""
+        try:
+            self.orb.set_state(state)
+        except Exception:
+            pass
 
     def _is_cancel_command(self, text):
         clean_text = re.sub(r"[^\w\s]", "", text).lower().strip()
@@ -426,7 +454,7 @@ class ValerieAssistantGUI:
             return
         if self.dictating:
             self.dictate_stop.set()
-            self.dictate_btn.config(text="...", bg="#999999")
+            self.dictate_btn.config(text="...", bg=theme.LINE)
             return
         if not listen.available():
             self.update_chat(self.bot_name, "The microphone isn't available (missing: " + ", ".join(listen.missing_pieces()) + ").", speak=False)
@@ -435,7 +463,8 @@ class ValerieAssistantGUI:
             self.speech_proc.terminate()  # don't record Valerie's own voice
         self.dictating = True
         self.dictate_stop.clear()
-        self.dictate_btn.config(text="Listening... click to stop", bg="#CC3333")
+        self.dictate_btn.config(text="Listening... click to stop", bg=theme.DANGER)
+        self._orb("listening")
         size = self.config.get("speech_input", {}).get("model_size", "tiny")
 
         def state(t):
@@ -446,12 +475,13 @@ class ValerieAssistantGUI:
             audio = listen.listen_utterance(self.dictate_stop, silence_seconds=1.5, on_state=state, keep_on_stop=True)
             if audio is None:
                 return ""
-            self.root.after(0, lambda: self.dictate_btn.config(text="Transcribing...", bg="#999999"))
+            self.root.after(0, lambda: self.dictate_btn.config(text="Transcribing...", bg=theme.LINE))
             return listen.transcribe(audio, model_size=size, strict=True)
 
         def done(text):
             self.dictating = False
-            self.dictate_btn.config(text="MIC", bg=HEADER)
+            self.dictate_btn.config(text="MIC", bg=theme.CHIP)
+            self._orb("ready")
             text = (text or "").strip()
             if not text:
                 self.status.config(text="Didn't catch anything - click MIC and try again.")
@@ -1495,11 +1525,15 @@ class ValerieAssistantGUI:
         if not busy:
             self._mic_muted = False   # thinking done - is_speaking() covers the reply itself
         if busy:
-            self.send_btn.config(state=tk.NORMAL, text="STOP", bg="#b23b3b", activebackground="#8f2f2f",
+            self.send_btn.config(state=tk.NORMAL, text="STOP", bg=theme.DANGER, activebackground="#ff6b70",
                                  command=self.cancel_current)
         else:
-            self.send_btn.config(state=tk.NORMAL, text="SEND", bg=AMBER, activebackground="#9c5f1f",
+            self.send_btn.config(state=tk.NORMAL, text="SEND", bg=AMBER, activebackground="#8b6fff",
                                  command=self.on_send)
+        if busy:
+            self._orb("thinking")
+        elif not getattr(self, "talk_mode", False):   # Talk mode sets the orb from its own status line
+            self._orb("ready")
         if hasattr(self, "voice_stop_btn"):
             if busy and getattr(self, "talk_mode", False):
                 self.voice_stop_btn.pack(pady=(4, 0))
@@ -1532,7 +1566,7 @@ class ValerieAssistantGUI:
         try:
             self.recorder.start()
             self.is_recording = True
-            self.mic_btn.config(text="Listening... (release to stop)", bg="#CC3333")
+            self.mic_btn.config(text="Listening... (release to stop)", bg=theme.DANGER)
         except Exception as e:
             self.update_chat(self.bot_name, f"Couldn't start the microphone: {e}")
 
@@ -1540,7 +1574,7 @@ class ValerieAssistantGUI:
         if not self.is_recording:
             return
         self.is_recording = False
-        self.mic_btn.config(text="Transcribing...", bg="#999999")
+        self.mic_btn.config(text="Transcribing...", bg=theme.LINE)
         audio = self.recorder.stop()
         model_size = self.config.get("speech_input", {}).get("model_size", "tiny")
 
@@ -1554,7 +1588,7 @@ class ValerieAssistantGUI:
         threading.Thread(target=_work, daemon=True).start()
 
     def _on_transcribed(self, text):
-        self.mic_btn.config(text="Hold to Talk", bg="#444444")
+        self.mic_btn.config(text="Hold to Talk", bg=theme.CHIP)
         text = (text or "").strip()
         if not text:
             self.update_chat(self.bot_name, "I didn't catch that - try holding the button a little longer while you talk.")
@@ -1577,6 +1611,9 @@ class ValerieAssistantGUI:
         # ---- Header ---------------------------------------------------------
         header = tk.Frame(self.root, bg=HEADER, pady=12)
         header.pack(fill=tk.X, side=tk.TOP)
+        # Live orb: glows when ready, pulses while listening, spins while thinking
+        self.orb = theme.Orb(header, size=44, bg=HEADER)
+        self.orb.pack(side=tk.LEFT, padx=(16, 0))
         try:
             from PIL import Image, ImageTk
             if os.path.exists(self.image_path):
@@ -1586,24 +1623,24 @@ class ValerieAssistantGUI:
         except Exception:
             pass
         titles = tk.Frame(header, bg=HEADER)
-        titles.pack(side=tk.LEFT, padx=(16, 0))
-        tk.Label(titles, text=self.bot_name, font=(FONT, 18, "bold"), bg=HEADER, fg=GOLD).pack(anchor="w")
-        tk.Label(titles, text="Personal assistant  -  Enter sends, Shift+Enter new line, /help", font=(FONT, 9),
-                 bg=HEADER, fg="#e8dcc4").pack(anchor="w")
-        tk.Button(header, text="Settings", command=self.open_settings, font=(FONT, 9, "bold"),
-                  relief=tk.FLAT, bg=GOLD, fg=INK, activebackground="#e8bd66",
+        titles.pack(side=tk.LEFT, padx=(12, 0))
+        tk.Label(titles, text=self.bot_name, font=(FONT, 18, "bold"), bg=HEADER, fg=INK).pack(anchor="w")
+        tk.Label(titles, text="Enter sends \u00b7 Shift+Enter new line \u00b7 /help", font=(FONT, 9),
+                 bg=HEADER, fg=MUTED).pack(anchor="w")
+        theme.RoundButton(header, kind="secondary", text="Settings", command=self.open_settings, font=(FONT, 9, "bold"),
+                  relief=tk.FLAT, bg=theme.CHIP, fg=INK, activebackground=theme.LINE,
                   padx=10, pady=4, cursor="hand2").pack(side=tk.RIGHT, padx=(6, 16))
-        self.voice_toggle_btn = tk.Button(header, text="", command=self.toggle_voice, font=(FONT, 9, "bold"),
+        self.voice_toggle_btn = theme.RoundButton(header, kind="secondary", text="", command=self.toggle_voice, font=(FONT, 9, "bold"),
                                           relief=tk.FLAT, padx=10, pady=4, cursor="hand2")
         self.voice_toggle_btn.pack(side=tk.RIGHT)
         self._paint_voice_toggle()
-        self.focus_btn = tk.Button(header, text="", command=self.cycle_focus, font=(FONT, 9, "bold"), fg="white",
+        self.focus_btn = theme.RoundButton(header, kind="secondary", text="", command=self.cycle_focus, font=(FONT, 9, "bold"), fg="white",
                                    relief=tk.FLAT, padx=10, pady=4, cursor="hand2")
         self.focus_btn.pack(side=tk.RIGHT, padx=(0, 6))
         self._paint_focus()
 
         # ---- Quick actions -------------------------------------------------
-        quick = tk.Frame(self.root, bg=PANEL, pady=4)
+        quick = tk.Frame(self.root, bg=BG, pady=8, padx=12)
         quick.pack(fill=tk.X, side=tk.TOP)
         integ = self.config.get("integrations", {})
         buttons = [("Check-in", lambda: self._quick("/checkin")),
@@ -1617,17 +1654,17 @@ class ValerieAssistantGUI:
                    ("Pause", self.toggle_pause)]
         for i, (label, action) in enumerate(buttons):
             r, c = divmod(i, 4)
-            b = tk.Button(quick, text=label, command=action, font=(FONT, 9), relief=tk.FLAT,
-                      bg=BG, fg=INK, activebackground=GOLD, pady=2,
+            b = theme.RoundButton(quick, kind="chip", text=label, command=action, font=(FONT, 9), relief=tk.FLAT,
+                      bg=theme.CHIP, fg=INK, activebackground=theme.LINE, pady=4,
                       cursor="hand2")
-            b.grid(row=r, column=c, sticky="ew", padx=4, pady=2)
+            b.grid(row=r, column=c, sticky="ew", padx=4, pady=3)
             if label == "Pause":
                 self.pause_btn = b
         for c in range(4):
             quick.grid_columnconfigure(c, weight=1, uniform="quick")
 
         # ---- Status bar (bottom-most) --------------------------------------
-        self.status = tk.Label(self.root, text="", anchor="w", font=(FONT, 8), bg=HEADER, fg="#e8dcc4", padx=10)
+        self.status = tk.Label(self.root, text="", anchor="w", font=(FONT, 8), bg=BG, fg=MUTED, padx=16, pady=4)
         self.status.pack(side=tk.BOTTOM, fill=tk.X)
         self._refresh_status()
 
@@ -1638,53 +1675,53 @@ class ValerieAssistantGUI:
         row = tk.Frame(bottom, bg=BG)
         row.pack(fill=tk.X, padx=16)
         self.input_row = row
-        self.user_input = ChatInput(row, font=(FONT, 12), relief=tk.FLAT, bd=8, bg="white", fg=INK,
+        self.user_input = ChatInput(row, font=(FONT, 12), relief=tk.FLAT, bd=8, bg=theme.INPUT, fg=INK,
                                    insertbackground=INK, highlightthickness=1,
-                                   highlightbackground="#d8cbb3", highlightcolor=AMBER)
+                                   highlightbackground=theme.LINE, highlightcolor=theme.VIOLET)
         self.user_input.pack(side=tk.LEFT, fill=tk.X, expand=True)
         self.user_input.bind("<Return>", lambda e: (self.on_send(), "break")[1])
         self.user_input.bind("<KP_Enter>", lambda e: (self.on_send(), "break")[1])
         self.user_input.bind("<Shift-Return>", lambda e: None)  # Shift+Enter = new line (default)
         self.user_input.focus_set()
-        self.dictate_btn = tk.Button(row, text="MIC", command=self.toggle_dictation, bg=HEADER, fg="white",
-                                     activebackground="#3f604c", activeforeground="white",
+        self.dictate_btn = theme.RoundButton(row, kind="secondary", text="MIC", command=self.toggle_dictation, bg=theme.CHIP, fg=INK,
+                                     activebackground=theme.LINE, activeforeground="white",
                                      font=(FONT, 10, "bold"), relief=tk.FLAT, padx=10, cursor="hand2")
         self.dictate_btn.pack(side=tk.LEFT, padx=(8, 0), anchor="s", ipady=6)
-        self.send_btn = tk.Button(row, text="SEND", command=self.on_send, bg=AMBER, fg="white",
-                                  activebackground="#9c5f1f", activeforeground="white",
+        self.send_btn = theme.RoundButton(row, kind="primary", text="SEND", command=self.on_send, bg=AMBER, fg="white",
+                                  activebackground="#8b6fff", activeforeground="white",
                                   font=(FONT, 10, "bold"), relief=tk.FLAT, padx=16, cursor="hand2")
         self.send_btn.pack(side=tk.LEFT, padx=(8, 0), anchor="s", ipady=6)
 
         self.voice_row = tk.Frame(bottom, bg=BG)
         self.voice_row.pack(fill=tk.X, padx=16, pady=(8, 0))
-        self.mic_btn = tk.Button(bottom, text="Hold to Talk", bg=HEADER, fg="white",
-                                 activebackground="#3f604c", activeforeground="white",
+        self.mic_btn = theme.RoundButton(bottom, kind="secondary", text="Hold to Talk", bg=theme.CHIP, fg=INK,
+                                 activebackground=theme.LINE, activeforeground="white",
                                  font=(FONT, 9, "bold"), relief=tk.FLAT, pady=6, cursor="hand2")
         self.mic_btn.pack(side=tk.LEFT, in_=self.voice_row, fill=tk.X, expand=True)
         self.mic_btn.bind("<ButtonPress-1>", self.on_mic_press)
         self.mic_btn.bind("<ButtonRelease-1>", self.on_mic_release)
-        self.talk_btn = tk.Button(bottom, text="Talk mode (hands-free)", command=self.toggle_talk_mode,
-                                  bg=HEADER, fg="white", activebackground="#3f604c", activeforeground="white",
+        self.talk_btn = theme.RoundButton(bottom, kind="secondary", text="Talk mode (hands-free)", command=self.toggle_talk_mode,
+                                  bg=theme.CHIP, fg=INK, activebackground=theme.LINE, activeforeground="white",
                                   font=(FONT, 9, "bold"), relief=tk.FLAT, pady=6, cursor="hand2")
         self.talk_btn.pack(side=tk.LEFT, in_=self.voice_row, fill=tk.X, expand=True, padx=(6, 0))
 
         # ---- Voice panel (Talk mode) -----------------------------------------
         self.voice_panel = tk.Frame(self.root, bg=BG)
-        self.voice_status = tk.Label(self.voice_panel, text="", font=(FONT, 16, "bold"), bg=BG, fg=HEADER, pady=18,
+        self.voice_status = tk.Label(self.voice_panel, text="", font=(FONT, 16, "bold"), bg=BG, fg=INK, pady=18,
                                      wraplength=500, justify="center")
         self.voice_status.pack(fill=tk.X)
-        self.voice_cancel_btn = tk.Button(self.voice_panel, text="Cancel - don't send that", command=self.cancel_current,
-                                          bg="#b23b3b", fg="white", relief=tk.FLAT, font=(FONT, 10, "bold"), padx=14, pady=4)
-        self.voice_stop_btn = tk.Button(self.voice_panel, text="STOP", command=self.cancel_current,
-                                        bg="#b23b3b", fg="white", relief=tk.FLAT, font=(FONT, 10, "bold"), padx=24, pady=4)
+        self.voice_cancel_btn = theme.RoundButton(self.voice_panel, kind="danger", text="Cancel - don't send that", command=self.cancel_current,
+                                          bg=theme.DANGER, fg="white", relief=tk.FLAT, font=(FONT, 10, "bold"), padx=14, pady=4)
+        self.voice_stop_btn = theme.RoundButton(self.voice_panel, kind="danger", text="STOP", command=self.cancel_current,
+                                        bg=theme.DANGER, fg="white", relief=tk.FLAT, font=(FONT, 10, "bold"), padx=24, pady=4)
         tk.Label(self.voice_panel, text="Say \"stop listening\" or \"show chat\" to go back to the chat window.",
                  font=(FONT, 9), bg=BG, fg=MUTED).pack()
-        self.voice_you = tk.Label(self.voice_panel, text="", font=(FONT, 11), bg=YOU_BUBBLE, fg=INK,
+        self.voice_you = tk.Label(self.voice_panel, text="", font=(FONT, 11), bg=YOU_BUBBLE, fg="white",
                                   wraplength=480, justify="left", anchor="w", padx=10, pady=8)
         self.voice_you.pack(fill=tk.X, pady=(18, 6))
         vb_frame = tk.Frame(self.voice_panel, bg=BOT_BUBBLE)
         vb_frame.pack(fill=tk.BOTH, expand=True)
-        vb_scroll = tk.Scrollbar(vb_frame, relief=tk.FLAT, troughcolor=BOT_BUBBLE)
+        vb_scroll = theme.style_scrollbar(tk.Scrollbar(vb_frame, relief=tk.FLAT, troughcolor=BOT_BUBBLE))
         vb_scroll.pack(side=tk.RIGHT, fill=tk.Y)
         self.voice_bot_text = tk.Text(vb_frame, font=(FONT, 11), bg=BOT_BUBBLE, fg=INK, wrap=tk.WORD, relief=tk.FLAT,
                                       padx=10, pady=8, height=8, yscrollcommand=vb_scroll.set, state="disabled",
@@ -1708,17 +1745,17 @@ class ValerieAssistantGUI:
         chat_frame = tk.Frame(self.root, bg=BG)
         chat_frame.pack(padx=16, pady=(10, 0), fill=tk.BOTH, expand=True)
         self.chat_frame = chat_frame
-        scroll = tk.Scrollbar(chat_frame, relief=tk.FLAT, troughcolor=BG)
+        scroll = theme.style_scrollbar(tk.Scrollbar(chat_frame, relief=tk.FLAT, troughcolor=BG))
         scroll.pack(side=tk.RIGHT, fill=tk.Y)
-        self.chat_log = tk.Text(chat_frame, state="disabled", wrap=tk.WORD, bg="white", fg=INK,
+        self.chat_log = tk.Text(chat_frame, state="disabled", wrap=tk.WORD, bg=BG, fg=INK,
                                 font=(FONT, 11), relief=tk.FLAT, padx=10, pady=10,
-                                highlightthickness=1, highlightbackground="#d8cbb3",
+                                highlightthickness=0, highlightbackground=theme.LINE, insertbackground=INK,
                                 yscrollcommand=scroll.set, spacing1=2, spacing3=2)
         self.chat_log.pack(side=tk.LEFT, fill=tk.BOTH, expand=True)
         scroll.config(command=lambda *a: (self.chat_log.yview(*a), self._update_jump_btn()))
-        self.jump_btn = tk.Button(chat_frame, text="\u2193 New messages", command=lambda: self.scroll_chat("end"),
-                                  bg=HEADER, fg="white", relief=tk.FLAT, font=(FONT, 9, "bold"), padx=10, pady=2,
-                                  cursor="hand2", activebackground="#3f604c", activeforeground="white")
+        self.jump_btn = theme.RoundButton(chat_frame, kind="primary", text="\u2193 New messages", command=lambda: self.scroll_chat("end"),
+                                  bg=AMBER, fg="white", relief=tk.FLAT, font=(FONT, 9, "bold"), padx=10, pady=2,
+                                  cursor="hand2", activebackground="#8b6fff", activeforeground="white")
 
         def wheel(event):
             # Scroll the chat (or the Talk-mode reply) from anywhere in the window,
@@ -1737,13 +1774,13 @@ class ValerieAssistantGUI:
             self.root.bind(seq, lambda e, a=amount: (self.chat_log.yview_scroll(a, "pages"), self._update_jump_btn(), "break")[2])
         self.root.bind("<Control-End>", lambda e: self.scroll_chat("end"))
         self.root.bind("<Control-Home>", lambda e: (self.chat_log.yview_moveto(0), self._update_jump_btn(), "break")[2])
-        self.chat_log.tag_config("you_name", foreground=HEADER, font=(FONT, 10, "bold"), justify="right", spacing1=12)
-        self.chat_log.tag_config("you", background=YOU_BUBBLE, lmargin1=80, lmargin2=80, rmargin=4,
+        self.chat_log.tag_config("you_name", foreground=theme.CYAN, font=(FONT, 10, "bold"), justify="right", spacing1=12)
+        self.chat_log.tag_config("you", background=YOU_BUBBLE, foreground="white", lmargin1=80, lmargin2=80, rmargin=4,
                                  justify="right", spacing3=1)
-        self.chat_log.tag_config("bot_name", foreground=AMBER, font=(FONT, 10, "bold"), spacing1=12)
+        self.chat_log.tag_config("bot_name", foreground="#b9a6ff", font=(FONT, 10, "bold"), spacing1=12)
         self.chat_log.tag_config("bot", background=BOT_BUBBLE, lmargin1=4, lmargin2=4, rmargin=60, spacing3=1)
         self.chat_log.tag_config("note", foreground=MUTED, font=(FONT, 9, "italic"), spacing3=6)
-        self.chat_log.tag_config("readlink", foreground=AMBER, font=(FONT, 8, "bold"), spacing3=4)
+        self.chat_log.tag_config("readlink", foreground=theme.CYAN, font=(FONT, 8, "bold"), spacing3=4)
         self.chat_log.tag_bind("readlink", "<Enter>", lambda e: self.chat_log.config(cursor="hand2"))
         self.chat_log.tag_bind("readlink", "<Leave>", lambda e: self.chat_log.config(cursor=""))
 
@@ -1771,7 +1808,7 @@ class ValerieAssistantGUI:
                 self.focus_btn.pack_forget()
                 return
             if self.focus == "both":
-                text, color = "Focus: All", "#8a7a68"
+                text, color = "Focus: All", theme.CHIP
             else:
                 text, color = f"Focus: {self.ws_label(self.focus)}", ws.color(self.config, self.focus)
             self.focus_btn.config(text=text, bg=color, activebackground=color)
@@ -1794,7 +1831,7 @@ class ValerieAssistantGUI:
             if self.talk_mode:
                 self._voice_state("Paused - click Resume when you're ready")
         else:
-            self.pause_btn.config(text="Pause", bg=BG)
+            self.pause_btn.config(text="Pause", bg=theme.CHIP)
             self.update_chat(self.bot_name, "Resumed.", speak=False)
             if self.talk_mode:
                 self._voice_state("Listening...")
@@ -1816,8 +1853,8 @@ class ValerieAssistantGUI:
     def _paint_voice_toggle(self):
         on = self.config.get("assistant", {}).get("speak_replies", True)
         self.voice_toggle_btn.config(text="Voice: ON" if on else "Voice: OFF",
-                                     bg="#6b8f5e" if on else "#8a7a68", fg="white",
-                                     activebackground="#7fa571" if on else "#9c8b78")
+                                     bg="#1f7a4d" if on else theme.CHIP, fg="white",
+                                     activebackground="#279160" if on else theme.LINE)
 
     def _quick(self, text):
         if self.busy:
