@@ -28,6 +28,9 @@ class UpdatesFolderTest(unittest.TestCase):
         self.assertEqual(vu.topic_of("give me an update on Lab Tanks"), "Lab Tanks")
         self.assertEqual(vu.topic_of("Check in on the MOC store?"), "MOC store")
         self.assertEqual(vu.topic_of("any updates?"), "")
+        self.assertTrue(vu.topic_of("What's my status in the Author ecosystem? When did my last book go live on KDP?")
+                        .startswith("Author ecosystem"))
+        self.assertEqual(vu.topic_of("how are things going with MOC?"), "MOC")
         self.assertIsNone(vu.topic_of("update the README"))
         self.assertIsNone(vu.topic_of("what's on my calendar"))
 

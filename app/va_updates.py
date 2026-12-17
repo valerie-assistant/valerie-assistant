@@ -28,6 +28,8 @@ _ASK = re.compile(
     r"|updates? on"
     r"|check[- ]?in on"
     r"|catch me up(?: on)?"
+    r"|what(?:'s| is) (?:my|the) status(?: in| on| for| of| with)?"
+    r"|(?:how(?:'s| is| are)) (?:things (?:going )?(?:in|on|with)|the)"
     r")\b\s*(.*?)\s*[?.!]*\s*$", re.I)
 
 
