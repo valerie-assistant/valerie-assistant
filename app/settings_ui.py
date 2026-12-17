@@ -134,8 +134,12 @@ class SettingsWindow:
         self.collectors = []
         self.win = tk.Toplevel(app.root)
         self.win.title("Valerie Settings")
-        self.win.geometry("900x660")
-        self.win.minsize(760, 520)
+        # Open fully on screen: fit the screen, centered (the window manager otherwise places it
+        # next to the main window, which can push it off the right edge)
+        sw, sh = self.win.winfo_screenwidth(), self.win.winfo_screenheight()
+        w, h = min(900, sw - 40), min(660, sh - 80)
+        self.win.geometry(f"{w}x{h}+{max(0, (sw - w) // 2)}+{max(0, (sh - h) // 2 - 20)}")
+        self.win.minsize(min(760, w), min(520, h))
         self.win.configure(bg=BG)
         self.win.transient(app.root)
 
