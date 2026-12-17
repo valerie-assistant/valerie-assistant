@@ -397,10 +397,10 @@ PHONE_HELP = ("On this phone you can:\n"
               "- type or tap the mic to dictate, then Send\n"
               "- Talk mode: talk hands-free; she listens, answers out loud and listens again (say \"stop talk mode\")\n"
               "- Read: read every reply aloud, or tap \u25B6 Read aloud under one reply\n"
-              "- quick buttons: Check-in, Email, Waiting on me, Calendar, System check, Skills\n"
+              "- Check-in menu (top): full check-in, Email, Waiting on me, Calendar\n"
+              "- System menu (top): System check, Skills, Pause, Help\n"
               "- Pause: stop listening and reading aloud on this phone until you tap Resume\n"
-              "- \u2699: phone settings (voice, speed, large text)\n"
-              "- Author / Coaching / Both: which work area she uses")
+              "- \u2699: phone settings (voice, speed, large text)")
 
 
 def _quick_command(cmd):
@@ -426,8 +426,12 @@ header{background:#12152a;color:#e7e9f5;padding:12px 16px 14px 58px;min-height:5
 header:before{content:"";position:absolute;left:14px;top:12px;width:30px;height:30px;border-radius:50%;background:radial-gradient(circle at 35% 35%,#22d3ee,#4f7bff 45%,#7b5cff 75%);box-shadow:0 0 14px #7b5cff99;animation:pulse 3s ease-in-out infinite}
 @keyframes pulse{0%,100%{box-shadow:0 0 8px #7b5cff66}50%{box-shadow:0 0 18px #22d3eeaa}}
 .out{position:absolute;right:12px;top:12px;background:#1b1f38;color:#e7e9f5;border:1px solid #262b45;border-radius:14px;padding:6px 12px;font-size:13px;width:auto;margin:0}header b{font-size:20px}
-.focus{margin-top:8px}.focus a{display:inline-block;padding:5px 12px;margin-right:4px;border-radius:14px;background:#1b1f38;color:#8f95bd;font-size:13px;text-decoration:none;border:1px solid #262b45}
-.focus a.on{background:#7b5cff;color:#fff;border-color:#7b5cff}
+.menus{margin-top:10px;display:flex;gap:8px}.menus>div{position:relative}
+.mbtn{display:inline-block;min-height:40px;box-sizing:border-box;padding:9px 16px;border-radius:14px;background:#1b1f38;color:#e7e9f5;font-size:15px;text-decoration:none;border:1px solid #262b45;cursor:pointer}
+.mbtn.on{background:#7b5cff;border-color:#7b5cff;color:#fff}
+.menu{position:absolute;left:0;top:46px;z-index:8;min-width:200px;background:#141830;border:1px solid #262b45;border-radius:14px;box-shadow:0 10px 30px #000a;padding:6px}
+.menu a{display:block;padding:13px 14px;border-radius:10px;color:#e7e9f5;font-size:16px;text-decoration:none}.menu a:active{background:#7b5cff}
+.menu a+a{border-top:1px solid #1f2440}
 #log{padding:12px 16px 90px}.msg{margin:8px 0;padding:10px 14px;border-radius:14px;max-width:85%;white-space:pre-wrap;word-wrap:break-word;line-height:1.4}
 .me{background:linear-gradient(135deg,#4f7bff,#7b5cff);color:#fff;margin-left:auto}.her{background:#141830;border:1px solid #262b45}.wait{color:#8f95bd;font-style:italic}
 .dots span{animation:blink 1.4s infinite both}.dots span:nth-child(2){animation-delay:.2s}.dots span:nth-child(3){animation-delay:.4s}
@@ -439,9 +443,6 @@ button{padding:11px;border:0;border-radius:10px;background:#7b5cff;color:#fff;fo
 .card{background:#141830;border:1px solid #262b45;border-radius:14px;padding:14px;margin:16px}
 input{width:100%;box-sizing:border-box;padding:10px;border:1px solid #262b45;border-radius:10px;font-size:16px;margin:8px 0;background:#161a30;color:#e7e9f5}
 .err{color:#ff6b81}.hide{display:none}.small{font-size:12px;color:#8f95bd;text-align:right;margin-top:4px}
-.quick{position:sticky;top:85px;z-index:4;display:grid;grid-template-columns:repeat(4,1fr);gap:6px;padding:8px 12px;background:#0d0f1a;border-bottom:1px solid #262b45}
-.quick a{display:block;text-align:center;padding:7px 2px;border-radius:12px;background:#1b1f38;color:#e7e9f5;font-size:12.5px;text-decoration:none;border:1px solid #262b45}
-.quick a.on{background:#7b5cff;border-color:#7b5cff;color:#fff}
 .icons{position:absolute;right:12px;top:12px}.icons a{display:inline-block;margin-left:6px;padding:4px 9px;border-radius:12px;background:#1b1f38;border:1px solid #262b45;color:#e7e9f5;font-size:13px;text-decoration:none}
 .icons a.on{background:#1f7a4d;border-color:#1f7a4d}
 .row{display:flex;gap:6px;margin-top:6px}.row button{margin-top:0}
@@ -455,16 +456,18 @@ input{width:100%;box-sizing:border-box;padding:10px;border:1px solid #262b45;bor
 #sets input[type=checkbox]{width:22px;height:22px;margin:0}#sets label.hide{display:none}
 body.inapp .bar .row{padding-right:52px}body.big{font-size:19px}body.big .msg{font-size:19px}
 </style></head><body>
-<header><b id="title">Valerie</b><div class="focus hide" id="focus">
-<a id="f-author" onclick="setFocus('author')">Author</a><a id="f-coaching" onclick="setFocus('coaching')">Coaching</a><a id="f-both" onclick="setFocus('both')">Both</a></div>
+<header><b id="title">Valerie</b><div class="menus hide" id="menus">
+<div><a class="mbtn" id="mb-ci" onclick="menu('ci')">Check-in &#9662;</a><div class="menu hide" id="m-ci">
+<a onclick="quick('Do my check-in: new email, anything waiting on my decision, today\'s calendar and any system problems. Keep it short.')">Full check-in</a>
+<a onclick="quick('check my email')">Email</a><a onclick="quick('what needs my decision')">Waiting on me</a>
+<a onclick="quick('what\'s on my calendar today?')">Calendar</a></div></div>
+<div><a class="mbtn" id="mb-sy" onclick="menu('sy')">System &#9662;</a><div class="menu hide" id="m-sy">
+<a onclick="quick('system check')">System check</a><a onclick="quick('/skills')">Skills</a>
+<a id="pz" onclick="menu('');togglePause()">Pause</a><a onclick="quick('/help')">Help</a></div></div></div>
 <div class="icons hide" id="icons"><a id="rd" onclick="toggleRead()">&#128264; Read</a><a onclick="openSets()">&#9881;</a><a id="outbtn" class="hide" onclick="logout()">Log out</a></div></header>
 <div id="login" class="card"><p>Enter your Valerie PIN.</p><input id="pin" type="password" autocomplete="off" autocapitalize="off" autocorrect="off" spellcheck="false">
 <button onclick="login()">Unlock</button><p id="lerr" class="err"></p></div>
-<div id="app" class="hide"><div class="quick" id="quick">
-<a onclick="quick('Do my check-in: new email, anything waiting on my decision, today\'s calendar and any system problems. Keep it short.')">Check-in</a>
-<a onclick="quick('check my email')">Email</a><a onclick="quick('what needs my decision')">Waiting on me</a>
-<a onclick="quick('what\'s on my calendar today?')">Calendar</a><a onclick="quick('system check')">System check</a>
-<a onclick="quick('/skills')">Skills</a><a id="pz" onclick="togglePause()">Pause</a><a onclick="quick('/help')">Help</a></div>
+<div id="app" class="hide">
 <div id="log"></div>
 <div class="bar"><textarea id="txt" placeholder="Talk to Valerie..."></textarea><div class="vstate" id="vs"></div>
 <div class="row"><button id="mic" onclick="dictate()">&#127908;</button><button id="send" onclick="send()">Send</button><button id="talk" onclick="toggleTalk()">Talk mode</button></div>
@@ -486,15 +489,16 @@ x.setRequestHeader('Content-Type','application/json');x.timeout=900000;x.onready
 var d={};try{d=JSON.parse(x.responseText)}catch(e){}cb(x.status,d)};x.send(b?JSON.stringify(b):null)}
 function add(text,cls){var w=document.createElement('div');w.className='wrap';var d=document.createElement('div');d.className='msg '+cls;
 d.appendChild(document.createTextNode(text));w.appendChild(d);$('log').appendChild(w);window.scrollTo(0,document.body.scrollHeight);return d}
-function pin(){var h=document.getElementsByTagName('header')[0];$('quick').style.top=h.offsetHeight+'px'}
-window.onresize=function(){if($('app').className!=='hide')pin()};
-function showFocus(f){var a=['author','coaching','both'];for(var i=0;i<a.length;i++)$('f-'+a[i]).className=a[i]===f?'on':''}
+/* top menus: Check-in and System; one open at a time, a tap elsewhere closes it */
+var openMenu='';function menu(m){var ids=['ci','sy'];if(m===openMenu)m='';openMenu=m;
+for(var i=0;i<ids.length;i++){$('m-'+ids[i]).className=ids[i]===m?'menu':'menu hide';$('mb-'+ids[i]).className=ids[i]===m?'mbtn on':'mbtn'}}
+document.addEventListener('click',function(e){if(!openMenu)return;var t=e.target;while(t){if(t.className&&/menus/.test(t.className))return;t=t.parentNode}menu('')});
 function start(){req('GET','/api/me',null,function(s,d){if(s!==200)return;$('login').className='hide';$('app').className='';
-$('focus').className='focus';$('outbtn').className='';$('icons').className='icons';$('title').innerHTML='';$('title').appendChild(document.createTextNode(d.name));showFocus(d.focus);applyOpts();pin();
+$('menus').className='menus';$('outbtn').className='';$('icons').className='icons';$('title').innerHTML='';$('title').appendChild(document.createTextNode(d.name));applyOpts();
+if(d.focus&&d.focus!=='both')req('POST','/api/focus',{focus:'both'},function(){});
 if(!$('log').childNodes.length)add('Hi'+(d.owner?' '+d.owner:'')+', I\'m here. What do you need?','her')})}
 function login(){req('POST','/api/login',{pin:$('pin').value},function(s,d){$('pin').value='';if(s===200)start();else{$('lerr').innerHTML='';$('lerr').appendChild(document.createTextNode(d.error||'Login failed.'))}})}
 function logout(){stopAll();req('POST','/api/logout',{},function(){location.reload()})}
-function setFocus(f){req('POST','/api/focus',{focus:f},function(s,d){if(s===200)showFocus(d.focus)})}
 /* ---- voice out: the phone's own voice (app bridge) or the browser's ---- */
 function canSpeak(){return !!(window.LWVoice||window.speechSynthesis)}
 function speak(t){if(!t||!canSpeak())return;t=t.replace(/[*#_`>]/g,'').substring(0,3000);
@@ -529,7 +533,7 @@ function toggleRead(){setOpt('read',!opts.read);if(!opts.read)stopSpeak()}
 function togglePause(){paused=!paused;$('pz').innerHTML=paused?'Resume':'Pause';$('pz').className=paused?'on':'';
 if(paused){stopAll();add('Paused. I won\'t listen or read aloud on this phone until you tap Resume.','her')}else add('Resumed.','her')}
 function stopAll(){talking=false;$('talk').className='';$('mic').className='';vs('');stopSpeak();stopListen()}
-function quick(t){if(busy||paused)return;$('txt').value=t;send()}
+function quick(t){menu('');if(busy||paused)return;$('txt').value=t;send()}
 /* ---- phone settings ---- */
 function setOpt(k,v){opts[k]=v;try{localStorage.setItem('valopts',JSON.stringify(opts))}catch(e){}applyOpts()}
 function applyOpts(){$('rd').className=opts.read?'on':'';document.body.className=(opts.big?'big':'')+(window.LWVoice||window.LWListen?' inapp':'');
