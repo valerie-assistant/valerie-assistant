@@ -88,3 +88,10 @@ Today it's one repo, one `main`, with `developer.*` flags in config.json. Jeremy
 - Jeremy wants to ask "what's my status in the Author ecosystem? When did my last book go live on KDP?"
 - Data side (Control room): the daily check-in job adds KDP publish dates to the Author part of ECOSYSTEM-CHECKIN.md (or drops a KDP note into the updates folder).
 - Valerie side (done in the developer build, Dec 17): "what's my status in X", "how are things going with X", "check in on X" and "give me an update on X" all start a named-topic updates check-in, which reads the check-in report and the updates folder and answers only from them. Once the KDP dates are in the report, she answers that question with no further code.
+
+## Next Valerie round (Jeremy, Dec 17 2026, for after December 22)
+- **Setup interview as the Settings experience:** visual and interactive. Valerie walks a new user through connecting everything. For several accounts she recommends Composio: connect all accounts there, then give Valerie that one connection (her "office").
+- **Her own skills:** add a `valerie/` folder to the ai-skills repo. Build the ai-skills MCP URL into Valerie as her skills source, with the local copy used when offline. She can help build new skills from the ones she has.
+- **Builds:** laptop .deb; APK installed on both the A10e and the Rebel 6; Windows .exe; a Mac version if Godot/packaging allows it from Linux (unsigned).
+- **Mac support note** for itch.io and the repo: "built for Mac but not tested on one; bug reports are welcome, with no guarantee; volunteers to maintain Mac support are welcome."
+- **Author interview mode** (a private interviewer persona, saving transcripts to ~/Documents/Author-interviews) is being built by a free worker on Dec 16.
