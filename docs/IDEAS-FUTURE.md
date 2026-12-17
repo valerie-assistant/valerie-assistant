@@ -67,3 +67,24 @@ Expands "Two editions" above into the actual steps.
   - Same skill names both ways; online wins when reachable, local copy otherwise.
 - The skills are **working skills**, not reference reading: when asked "code me a WordPress plugin that does X", she loads that skill's method and follows it step by step (plan, write files, test), using her tools and asking before anything outward-facing.
 - Builds on what exists: `app/skills.py` (prompt skills) and `app/va_mcp.py` (MCP client). Open question for later: which skills run on the local model vs. need OmniRoute/Claude for quality.
+
+## Two codebases: developer and open-source (Jeremy's rule, Dec 17) - PROPOSAL, not done yet
+Today it's one repo, one `main`, with `developer.*` flags in config.json. Jeremy wants them truly separate: everything is built and tested in the developer code first; after testing he picks which features move to the open-source code, which is packaged and released on its own.
+
+**Recommended: two branches in this one repo, with the developer branch never pushed.**
+- `dev` - the developer code. All new work lands here. It holds Jeremy's own parts (check-in report, updates folder, ecosystem names, Composio multi-account). It has **no upstream**, and `git config branch.dev.pushRemote no-push` makes an accidental `git push` fail.
+- `main` - the open-source code, the only branch that goes to GitHub. It only receives features Jeremy picked, brought over with `git cherry-pick` of their commits (each feature kept in its own commits on `dev` so it can be picked cleanly).
+- Developer-only files go in `app/dev/` on `dev` (e.g. `app/dev/eco_reports.py`, `app/dev/va_updates.py`), and the hooks in shared files are one guarded line (`try: import dev... except ImportError: dev = None`). So `main` simply has no `app/dev/` folder, and the shared files stay almost identical - cherry-picks rarely conflict.
+- Packaging: `packaging/build.sh` builds whatever branch is checked out; developer builds get a `~devN` version (e.g. `3.1.4~dev1`), which sorts *before* `3.1.4`, so the public release installs over it cleanly.
+- Before any push of `main`: run the tests with an empty HOME, and `git diff origin/main..main -- app/dev` must be empty (a small `packaging/check-public.sh`).
+
+**Alternatives considered:**
+- *Two separate repos (a private dev repo + the public repo):* strongest separation, but every picked feature is copied by hand between folders and history splits; more work each release.
+- *Keep one branch with flags (today):* simplest, but developer code ships in the public repo (switched off), which is what Jeremy wants to avoid.
+
+**Moving to it (one afternoon, when Jeremy says go):** create `dev` from today's `main`; move the developer modules into `app/dev/`; on `main`, remove `app/dev/` and the developer flags; check the public build runs with a fresh config; only then think about pushing.
+
+## Author status question: "When did my last book go live on KDP?" (Jeremy, Dec 17)
+- Jeremy wants to ask "what's my status in the Author ecosystem? When did my last book go live on KDP?"
+- Data side (Control room): the daily check-in job adds KDP publish dates to the Author part of ECOSYSTEM-CHECKIN.md (or drops a KDP note into the updates folder).
+- Valerie side (done in the developer build, Dec 17): "what's my status in X", "how are things going with X", "check in on X" and "give me an update on X" all start a named-topic updates check-in, which reads the check-in report and the updates folder and answers only from them. Once the KDP dates are in the report, she answers that question with no further code.
