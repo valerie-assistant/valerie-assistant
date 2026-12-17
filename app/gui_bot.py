@@ -74,6 +74,7 @@ HELP_TEXT = (
     "  /mail <workspace> - latest email (add 'unread', or 'read <id>'); 'check my email' = all\n"
     "  (ask me to reply or write email - I open it in Thunderbird for you to send)\n"
     "  /checkin - VA check-in: both inboxes, both boards, calendar, backup, sync, laptop\n"
+    "  /eco-checkin - (developer build) today's ecosystem check-in report, if switched on\n"
     "  remind me at 3pm to ... | /reminders (list) | /reminders remove <text>\n"
     "  what needs my decision? | /claude <task> | find <file name> | /calendar | /books\n"
     "  /search <web query> | /backup-valerie | voice on / voice off (or the Voice button)\n"
@@ -875,11 +876,13 @@ class ValerieAssistantGUI:
 
     def quick_mail_check(self, lower, on_finished=None):
         import eco_reports
-        reps = [] if on_finished else eco_reports.load(self.config)
-        if reps:  # developer build: answer from the ecosystem email reports, one ecosystem at a time
+        st, reps = ("off", None) if on_finished else eco_reports.status(self.config)
+        if reps:  # developer build: answer from the check-in report, one ecosystem at a time
             self.update_chat(self.bot_name, eco_reports.screen_text(reps), speak=False)
             self.speak(eco_reports.spoken(reps))
             return
+        if st == "none":
+            self.update_chat(self.bot_name, eco_reports.NO_REPORT + " Checking the mailboxes directly.", speak=False)
         hit = ws.detect(self.config, lower)
         accounts = [hit] if hit else self.ws_ids()
         unread_counts = {a: 0 for a in self.ws_ids()}
@@ -1079,10 +1082,13 @@ class ValerieAssistantGUI:
             import tools as t
             import eco_reports
             out = [f"{label.upper()} VA CHECK-IN - {datetime.now().strftime('%a %b %d, %I:%M %p')}"]
-            reps = eco_reports.load(self.config)  # developer build: ecosystem email reports replace the IMAP check
+            st, reps = eco_reports.status(self.config)  # developer build: the check-in report replaces the IMAP check
             if reps:
-                out.append("\n=== ECOSYSTEM EMAIL REPORTS ===\n" + eco_reports.screen_text(reps))
+                out.append("\n=== ECOSYSTEM CHECK-IN REPORT ===\n" + eco_reports.screen_text(reps))
                 counts["eco_spoken"] = eco_reports.spoken(reps)
+            elif st == "none":
+                out.append("\n" + eco_reports.NO_REPORT + " Checking the mailboxes directly instead.")
+                counts["eco_note"] = eco_reports.NO_REPORT
             for acct in ecosystems:
                 eco, board = self.ws_label(acct).upper(), ws.board(self.config, acct)
                 out.append(f"\n=== {eco} ===")
@@ -1097,7 +1103,7 @@ class ValerieAssistantGUI:
                     for m in (unread or msgs[:3]):
                         out.append(f"  [id {m['id']}] {'* ' if m['unread'] else ''}{m['from'].split('<')[0].strip()}: {m['subject'][:80]}")
                 except _ReportsUsed:
-                    out.append("Email: see the ecosystem email reports above")
+                    out.append("Email: see the ecosystem check-in report above")
                 except Exception as e:  # noqa: BLE001
                     counts["problems"] += 1
                     counts.setdefault("broken", []).append(f"the {self.ws_label(acct)} email")
@@ -1163,6 +1169,8 @@ class ValerieAssistantGUI:
         quiet = []
         if counts.get("eco_spoken"):
             lines.append(counts["eco_spoken"])
+        elif counts.get("eco_note"):
+            lines.append(counts["eco_note"])
         for a in ecosystems:
             name, u = self.ws_label(a), counts.get(f"{a}_unread", 0)
             board = counts.get(f"{a}_board", 0)
@@ -1339,6 +1347,15 @@ class ValerieAssistantGUI:
                 self.toggle_voice()
         elif cmd in ("checkin", "check-in"):
             self.run_checkin()
+        elif cmd == "eco-checkin":  # developer build: just the ecosystem check-in report
+            import eco_reports
+            st, rep = eco_reports.status(self.config)
+            if rep:
+                self.update_chat(self.bot_name, eco_reports.screen_text(rep), speak=False)
+                self.speak(eco_reports.spoken(rep))
+            else:
+                self.update_chat(self.bot_name, eco_reports.NO_REPORT if st == "none" else
+                                 "The ecosystem check-in report is a developer-build feature and is switched off.")
         elif cmd == "backup":
             self.update_chat(self.bot_name, "...reading the backup log...", speak=False)
             self._in_background(lambda: self._run_local_tool("backup_status"),

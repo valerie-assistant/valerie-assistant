@@ -1,29 +1,30 @@
-"""eco_reports.py - developer-build feature: read the per-ecosystem email reports.
+"""eco_reports.py - developer-build check-in skill: read the ecosystem check-in report.
 
-Some setups run an outside job that checks each ecosystem's own Gmail and writes
-<dir>/<eco>/EMAIL-latest.md (one folder per ecosystem). When this is switched on,
-Check-in and "check my email" read those files first instead of logging into the
-mailboxes. It is OFF by default and is not part of the normal open-source setup.
+Some setups run an outside job that writes ONE file, ECOSYSTEM-CHECKIN.md, a few times a day
+(it overwrites itself and is cleared at midnight). It has an "As of ..." line, then one
+"## <Ecosystem>" section each with "### Email" (counts + starred/important, or SKIPPED) and
+"### Worker files updated in the last 24 hours". When switched on, Check-in and "check my
+email" read that file first; the normal mailbox check is the fallback.
 
-config.json:
-  "developer": {"eco_email_reports": {"enabled": true,
-                                       "dir": "~/Documents/claude/worker-reports",
-                                       "ecosystems": {"author": "Author", "moc": "MOC", "cairn": "Cairn"}}}
+READ ONLY: this module never writes to or deletes anything in that folder.
 
-Each ecosystem is reported on its own line; nothing is mixed between them.
+Off by default (not part of the open-source setup). config.json:
+  "developer": {"eco_checkin": {"enabled": true,
+                                "file": "~/Documents/Check-in-temp/ECOSYSTEM-CHECKIN.md",
+                                "ecosystems": ["Author", "MOC", "Cairn"]}}
 """
 
+import datetime as dt
 import os
 import re
-import time
 
-STALE_HOURS = 14
-DEFAULT_DIR = "~/Documents/claude/worker-reports"
-DEFAULT_ECOS = {"author": "Author", "moc": "MOC", "cairn": "Cairn"}
+DEFAULT_FILE = "~/Documents/Check-in-temp/ECOSYSTEM-CHECKIN.md"
+DEFAULT_ECOS = ["Author", "MOC", "Cairn"]
+NO_REPORT = "No check-in report yet today."
 
 
 def _settings(cfg):
-    s = ((cfg or {}).get("developer") or {}).get("eco_email_reports") or {}
+    s = ((cfg or {}).get("developer") or {}).get("eco_checkin") or {}
     return s if s.get("enabled") else None
 
 
@@ -31,9 +32,9 @@ def enabled(cfg):
     return _settings(cfg) is not None
 
 
-def parse(text):
-    """Report text -> {skipped, received, unread, important:[(sender, subject)], others}."""
-    r = {"skipped": None, "received": None, "unread": None, "important": [], "others": 0}
+def parse_email(text):
+    """Email section -> {skipped, received, unread, important:[(sender, subject)]}."""
+    r = {"skipped": None, "received": None, "unread": None, "important": []}
     m = re.search(r"^SKIPPED:\s*(.+)$", text, re.M)
     if m:
         r["skipped"] = m.group(1).strip()
@@ -43,92 +44,128 @@ def parse(text):
         r["received"], r["unread"] = int(m.group(1)), int(m.group(2))
     section = None
     for line in text.splitlines():
-        if line.startswith("## "):
-            section = "imp" if "important" in line.lower() or "starred" in line.lower() else "other"
+        if line.startswith("#"):
+            low = line.lower()
+            section = "imp" if ("important" in low or "starred" in low) else None
             continue
-        if not line.startswith("- "):
-            continue
-        parts = [p.strip() for p in line[2:].split("|")]
-        if len(parts) < 3:
-            continue
-        sender = parts[1].split("<")[0].strip().strip('"') or parts[1]
-        subject = re.sub(r"\s*\[starred/important\]\s*$", "", "|".join(parts[2:])).strip()
-        if section == "imp":
-            r["important"].append((sender, subject))
-        else:
-            r["others"] += 1
+        if section == "imp" and line.startswith("- "):
+            parts = [p.strip() for p in line[2:].split("|")]
+            if len(parts) >= 3:
+                sender = parts[1].split("<")[0].strip().strip('"') or parts[1]
+                subject = re.sub(r"\s*\[starred/important\]\s*$", "", "|".join(parts[2:])).strip()
+                r["important"].append((sender, subject))
     return r
 
 
-def load(cfg, now=None):
-    """[{eco, label, path, age_h, ...parse()}] for every report found; [] when off or none exist."""
+def parse(text, ecos=DEFAULT_ECOS):
+    """Whole report -> {as_of: datetime|None, as_of_text, ecos:[{label, email, files}]}."""
+    m = re.search(r"^As of (.+?)\.\s", text + " ", re.M)
+    as_of_text = m.group(1).strip() if m else ""
+    as_of = None
+    if as_of_text:
+        for fmt in ("%A %B %d, %Y at %I:%M %p", "%B %d, %Y at %I:%M %p"):
+            try:
+                as_of = dt.datetime.strptime(as_of_text, fmt)
+                break
+            except ValueError:
+                pass
+    names = {e.lower(): e for e in ecos}
+    sections, cur = [], None
+    for line in text.splitlines():
+        h = re.match(r"^##\s+(.+?)\s*$", line)
+        if h and h.group(1).lower() in names:          # only the ecosystem names start a section
+            cur = {"label": names[h.group(1).lower()], "lines": []}
+            sections.append(cur)
+        elif cur is not None:
+            cur["lines"].append(line)
+    out = []
+    for s in sections:
+        body = "\n".join(s["lines"])
+        files_at = re.search(r"^###\s+Worker files.*$", body, re.M | re.I)
+        email_txt = body[:files_at.start()] if files_at else body
+        files_txt = body[files_at.end():] if files_at else ""
+        files = [ln[2:].strip() for ln in files_txt.splitlines()
+                 if ln.startswith("- ") and ln[2:].strip().lower() != "none"]
+        out.append({"label": s["label"], "email": parse_email(email_txt), "files": files})
+    return {"as_of": as_of, "as_of_text": as_of_text, "ecos": out}
+
+
+def load(cfg, today=None):
+    """The parsed report when it is on and from today; None when off, missing, unreadable or old.
+    Use status() to tell 'off' from 'no report yet today'."""
     s = _settings(cfg)
     if not s:
-        return []
-    base = os.path.expanduser(s.get("dir") or DEFAULT_DIR)
-    now = now or time.time()
-    out = []
-    for eco, label in (s.get("ecosystems") or DEFAULT_ECOS).items():
-        p = os.path.join(base, eco, "EMAIL-latest.md")
-        try:
-            with open(p, encoding="utf-8", errors="replace") as f:
-                text = f.read()
-            age = (now - os.path.getmtime(p)) / 3600.0
-        except OSError:
-            continue
-        r = parse(text)
-        r.update({"eco": eco, "label": label, "path": p, "age_h": age})
-        out.append(r)
-    return out
+        return None
+    p = os.path.expanduser(s.get("file") or DEFAULT_FILE)
+    try:
+        with open(p, encoding="utf-8", errors="replace") as f:   # read only
+            text = f.read()
+    except OSError:
+        return None
+    r = parse(text, s.get("ecosystems") or DEFAULT_ECOS)
+    today = today or dt.date.today()
+    if not r["ecos"] or r["as_of"] is None or r["as_of"].date() != today:
+        return None
+    return r
 
 
-def _age(r):
-    h = r["age_h"]
-    if h < STALE_HOURS:
-        return ""
-    return f" (this report is {int(h // 24)} days old)" if h >= 48 else f" (this report is {int(h)} hours old)"
+def status(cfg, today=None):
+    """('off', None) | ('none', None) | ('ok', report)."""
+    if not enabled(cfg):
+        return "off", None
+    r = load(cfg, today)
+    return ("ok", r) if r else ("none", None)
 
 
-def screen_text(reports):
-    """What goes on screen: one block per ecosystem."""
-    out = []
-    for r in reports:
-        head = f"{r['label'].upper()} email{_age(r)}"
-        if r["skipped"]:
-            out.append(f"{head}\n  Skipped: {r['skipped']}")
-            continue
-        lines = [f"{head}\n  {r['received'] if r['received'] is not None else '?'} received, "
-                 f"{r['unread'] if r['unread'] is not None else '?'} unread, {len(r['important'])} starred or important"]
-        lines += [f"  * {s}: {subj[:90]}" for s, subj in r["important"][:6]]
-        if len(r["important"]) > 6:
-            lines.append(f"  ...and {len(r['important']) - 6} more")
-        out.append("\n".join(lines))
-    return "\n\n".join(out)
+def _when(r):
+    a = r["as_of"]
+    return a.strftime("%I:%M %p").lstrip("0") if a else r["as_of_text"]
 
 
-def spoken(reports, max_items=3, sep=" "):
-    """Short sentences to say aloud, one ecosystem per sentence group, never mixed."""
-    out = []
-    for r in reports:
-        name = r["label"]
-        if r["skipped"]:
-            out.append(f"{name}: the email report was skipped this time{_age(r)}.")
-            continue
-        n, u = r["received"], r["unread"]
-        first = f"{name}: {n if n is not None else 'some'} email{'' if n == 1 else 's'} came in, {u if u is not None else 'some'} unread"
-        imp = r["important"]
-        if imp:
-            picks = "; ".join(f"{s}, {subj[:70]}" for s, subj in imp[:max_items])
-            more = f", and {len(imp) - max_items} more" if len(imp) > max_items else ""
-            out.append(f"{first}{_age(r)}. Important: {picks}{more}.")
+def _files(n):
+    return "no worker files updated" if n == 0 else f"{n} worker file{'' if n == 1 else 's'} updated"
+
+
+def screen_text(r):
+    out = [f"Ecosystem check-in report, as of {r['as_of_text'] or '?'} (anything done since then isn't in it yet)"]
+    for e in r["ecos"]:
+        m = e["email"]
+        block = [f"\n{e['label'].upper()}"]
+        if m["skipped"]:
+            block.append(f"  Email skipped: {m['skipped']}")
         else:
-            out.append(f"{first}{_age(r)}. Nothing marked important.")
+            block.append(f"  Email: {m['received'] if m['received'] is not None else '?'} received, "
+                         f"{m['unread'] if m['unread'] is not None else '?'} unread, {len(m['important'])} starred or important")
+            block += [f"    * {s}: {subj[:90]}" for s, subj in m["important"][:6]]
+            if len(m["important"]) > 6:
+                block.append(f"    ...and {len(m['important']) - 6} more")
+        block.append(f"  Worker files: {len(e['files'])} updated in the last 24 hours")
+        block += [f"    - {f}" for f in e["files"][:5]]
+        out.append("\n".join(block))
+    return "\n".join(out)
+
+
+def spoken(r, max_items=3, sep=" "):
+    """Short sentences to say aloud: the As-of time, then one ecosystem at a time, never mixed."""
+    out = [f"Here's the check-in report as of {_when(r)}; anything done since then isn't in it yet."]
+    for e in r["ecos"]:
+        m, name = e["email"], e["label"]
+        if m["skipped"]:
+            out.append(f"{name}: email was skipped this time, and {_files(len(e['files']))}.")
+            continue
+        n, u = m["received"], m["unread"]
+        s = f"{name}: {n if n is not None else 'some'} email{'' if n == 1 else 's'} came in, {u if u is not None else 'some'} unread"
+        if m["important"]:
+            picks = "; ".join(f"{a}, {b[:70]}" for a, b in m["important"][:max_items])
+            more = f", and {len(m['important']) - max_items} more" if len(m["important"]) > max_items else ""
+            s += f". Important: {picks}{more}"
+        out.append(f"{s}. Also {_files(len(e['files']))}.")
     return sep.join(out)
 
 
 MAIL_ASK = re.compile(r"\b(e-?mails?|mail|inbox(es)?)\b", re.I)
 MAIL_WRITE = re.compile(r"\b(reply|respond|send|write|draft|compose|forward|delete|remove|trash|mark|answer|read the)\b", re.I)
-CHECKIN = re.compile(r"^\s*(do my check-?in|check-?in|/checkin)\b", re.I)
+CHECKIN = re.compile(r"^\s*(do my check-?in|check-?in|/checkin|/eco-checkin)\b", re.I)
 
 
 def is_mail_check(msg):
