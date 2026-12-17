@@ -147,6 +147,10 @@ def time_greeting(now=None):
     return "Good evening"
 
 
+class _ReportsUsed(Exception):
+    """Internal: the check-in took email from the ecosystem reports instead of the mailbox."""
+
+
 def checkin_label(now=None):
     h = (now or datetime.now()).hour
     return "Morning" if 4 <= h < 12 else "Midday" if 12 <= h < 17 else "Evening"
@@ -870,6 +874,12 @@ class ValerieAssistantGUI:
         return bool(re.search(r"\b(check|any|new|unread|show|list|what|findings|latest|recent|got|look)\b", lower))
 
     def quick_mail_check(self, lower, on_finished=None):
+        import eco_reports
+        reps = [] if on_finished else eco_reports.load(self.config)
+        if reps:  # developer build: answer from the ecosystem email reports, one ecosystem at a time
+            self.update_chat(self.bot_name, eco_reports.screen_text(reps), speak=False)
+            self.speak(eco_reports.spoken(reps))
+            return
         hit = ws.detect(self.config, lower)
         accounts = [hit] if hit else self.ws_ids()
         unread_counts = {a: 0 for a in self.ws_ids()}
@@ -1067,11 +1077,18 @@ class ValerieAssistantGUI:
             import connectors as conn
             import mail_router
             import tools as t
+            import eco_reports
             out = [f"{label.upper()} VA CHECK-IN - {datetime.now().strftime('%a %b %d, %I:%M %p')}"]
+            reps = eco_reports.load(self.config)  # developer build: ecosystem email reports replace the IMAP check
+            if reps:
+                out.append("\n=== ECOSYSTEM EMAIL REPORTS ===\n" + eco_reports.screen_text(reps))
+                counts["eco_spoken"] = eco_reports.spoken(reps)
             for acct in ecosystems:
                 eco, board = self.ws_label(acct).upper(), ws.board(self.config, acct)
                 out.append(f"\n=== {eco} ===")
                 try:
+                    if reps:
+                        raise _ReportsUsed()
                     src, msgs, _ = mail_router.list_messages(self.config, acct, "INBOX", limit=8)
                     unread = [m for m in msgs if m["unread"]]
                     counts[f"{acct}_unread"] = len(unread)
@@ -1079,6 +1096,8 @@ class ValerieAssistantGUI:
                     out.append(f"Email ({src}): {len(unread)} unread of the latest {len(msgs)}")
                     for m in (unread or msgs[:3]):
                         out.append(f"  [id {m['id']}] {'* ' if m['unread'] else ''}{m['from'].split('<')[0].strip()}: {m['subject'][:80]}")
+                except _ReportsUsed:
+                    out.append("Email: see the ecosystem email reports above")
                 except Exception as e:  # noqa: BLE001
                     counts["problems"] += 1
                     counts.setdefault("broken", []).append(f"the {self.ws_label(acct)} email")
@@ -1142,6 +1161,8 @@ class ValerieAssistantGUI:
         lines = [f"{time_greeting()}{self.owner_suffix()}. Here's your {label.lower()} check-in." if scheduled
                  else f"Okay, {label.lower()} check-in's done."]
         quiet = []
+        if counts.get("eco_spoken"):
+            lines.append(counts["eco_spoken"])
         for a in ecosystems:
             name, u = self.ws_label(a), counts.get(f"{a}_unread", 0)
             board = counts.get(f"{a}_board", 0)
@@ -1156,7 +1177,7 @@ class ValerieAssistantGUI:
                 lines.append(f"On the {name} side, " + " and ".join(bits) + ".")
             else:
                 quiet.append(name)
-        if quiet:
+        if quiet and not counts.get("eco_spoken"):
             lines.append(f"{quiet[0]}'s quiet, nothing new." if len(quiet) == 1 else
                          (" and ".join(quiet) + " are both quiet." if len(quiet) == 2 else "Everything else is quiet."))
         rep = counts.get("report")
