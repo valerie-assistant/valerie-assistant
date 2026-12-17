@@ -43,3 +43,27 @@ Added Dec 16, 2026 from Jeremy. Design these after the current release; nothing 
 - Accounts connect through Composio, or the Apps Script web-app guide, so Google passwords never touch Valerie.
 - She recommends skills and MCP connections that work well offline.
 - Idea: a dedicated public GitHub repo of offline-friendly skills and MCP servers that Valerie is built to recommend.
+
+## Release process: developer build first, then public (Jeremy, Dec 16)
+Expands "Two editions" above into the actual steps.
+1. Every feature lands in the developer build, behind a `developer.*` flag in config.json (as the check-in report and updates folder already are).
+2. Jeremy tests it for about a week: bugs, critiques, settings changes. Fixes go in during that week.
+3. When he approves: strip or keep-off the developer-only parts, run the public build **with every developer flag absent** (fresh config) and check it still starts, chats offline and passes the tests.
+4. Only then push the public build to GitHub. The public build is a customizable offline assistant; nothing in it depends on Jeremy's folders, accounts or workers.
+- Possible helper: a `packaging/check-public.sh` that runs the tests with an empty HOME and greps the diff for developer-only paths before a push.
+
+## Users customize their own copy through an AI (Jeremy, Dec 16)
+- A user points Claude Code (or any coding AI) at Valerie's GitHub repo through an MCP URL and asks it to build their own version.
+- So the repo's docs must be written for an AI reader, not just people:
+  - `AGENTS.md` (and/or `llms.txt`) at the repo root: what Valerie is, the folder map, how to run the tests, the rules (offline-first, ask before sending, never store passwords).
+  - `docs/BUILD.md`: build the .deb / Windows .exe / phone app step by step, with the exact commands.
+  - `docs/CUSTOMIZE.md`: the common changes with file and function names - add a tool (`app/tools.py`), add a skill (Markdown file), add a workspace, change the look (`app/theme.py`), add a connector.
+- Goal: the MCP URL serves working instructions an AI can follow end to end, not just a pile of files. docs/CLAUDE.md is a start.
+
+## AI skills over MCP: working skills, online and offline (Jeremy, Dec 16)
+- Valerie uses Jeremy's ai-skills repo two ways:
+  - **Offline:** from the downloaded copy on the laptop (a local folder Valerie indexes).
+  - **Online:** through the ai-skills MCP URL, so she always has the newest version.
+  - Same skill names both ways; online wins when reachable, local copy otherwise.
+- The skills are **working skills**, not reference reading: when asked "code me a WordPress plugin that does X", she loads that skill's method and follows it step by step (plan, write files, test), using her tools and asking before anything outward-facing.
+- Builds on what exists: `app/skills.py` (prompt skills) and `app/va_mcp.py` (MCP client). Open question for later: which skills run on the local model vs. need OmniRoute/Claude for quality.

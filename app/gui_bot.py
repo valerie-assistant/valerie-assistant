@@ -862,6 +862,12 @@ class ValerieAssistantGUI:
             self.quick_mail_check(lower)
             return
 
+        import va_updates  # developer build: "give me an update" / "check in on X" reads the updates folder
+        up = va_updates.build_prompt(self.config, query)
+        if up:
+            self.call_brain(up, shown=query)
+            return
+
         self.call_brain(query)
 
     def _is_mail_check(self, lower):

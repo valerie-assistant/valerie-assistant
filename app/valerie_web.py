@@ -366,9 +366,13 @@ class Handler(BaseHTTPRequestHandler):
                 cfg_mod.log_activity("web_chat", f"owner free-job reply: {reply[:120]!r}")
                 return self._send(200, {"reply": reply, "tools": []})
             cfg = cfg_mod.load_config()
+            shown = msg  # what the owner typed; msg may be rewritten below for the AI
+            # Developer build: "give me an update" / "check in on X" reads the updates folder + check-in report
+            import va_updates
+            up = va_updates.build_prompt(cfg, msg)
             # Developer build: the ecosystem check-in report answers email questions (no mailbox login, no AI call)
             import eco_reports
-            st, reps = eco_reports.status(cfg) if (eco_reports.is_mail_check(msg) or eco_reports.is_checkin(msg)) else ("off", None)
+            st, reps = eco_reports.status(cfg) if not up and (eco_reports.is_mail_check(msg) or eco_reports.is_checkin(msg)) else ("off", None)
             eco_part = eco_reports.spoken(reps, sep="\n") if reps else (eco_reports.NO_REPORT if st == "none" else "")
             if eco_part and msg.strip().lower() == "/eco-checkin":
                 return self._send(200, {"reply": eco_part, "tools": ["eco check-in report"]})
@@ -379,6 +383,8 @@ class Handler(BaseHTTPRequestHandler):
             if reps:  # full check-in: email comes from the reports; the AI does the rest without re-checking mail
                 msg = ("Email is already covered by the ecosystem email reports, so do not check email. "
                        "Do the rest of my check-in: anything waiting on my decision, today's calendar and any system problems. Keep it short.")
+            if up:
+                msg = up
             prog = progress[id(s)] = {"stage": "Waiting for my turn" if brain_lock.locked() else "Reading your message",
                                       "start": time.time(), "tools": []}
 
@@ -402,9 +408,9 @@ class Handler(BaseHTTPRequestHandler):
             if eco_part:
                 reply = eco_part + "\n\n" + reply
                 used.insert(0, "eco check-in report")
-            hist.extend([{"role": "user", "content": msg}, {"role": "assistant", "content": reply}])
+            hist.extend([{"role": "user", "content": shown}, {"role": "assistant", "content": reply}])
             del hist[:-40]
-            cfg_mod.log_activity("web_chat", f"q={msg[:200]!r} a={reply[:300]!r}")
+            cfg_mod.log_activity("web_chat", f"q={shown[:200]!r} a={reply[:300]!r}")
             return self._send(200, {"reply": reply, "tools": used})
         self._send(404, {"error": "not found"})
 

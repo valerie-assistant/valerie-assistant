@@ -272,6 +272,15 @@ class SettingsWindow:
         for val, lab in [("ntfy", "Phone (ntfy, free)"), ("desktop", "Desktop pop-ups"), ("none", "Off")]:
             _radio(row, text=lab, value=val, variable=notify_v, bg=BG, font=(FONT, 9)).pack(side=tk.LEFT, padx=(0, 10))
 
+        upd = (c.get("developer") or {}).get("updates") or {}
+        if upd.get("enabled"):  # developer build only
+            _section(f, "Updates folder (developer build)",
+                     "Drop notes, reports or any text/Markdown here. \"Give me an update\" or \"check in on X\" reads them "
+                     "(plus today's ecosystem check-in report) and sums them up. Valerie only reads this folder.")
+            ue = tk.Entry(f, width=52)
+            ue.insert(0, os.path.expanduser(upd.get("dir") or "~/Documents/Valerie-updates"))
+            ue.configure(state="readonly"); ue.pack(anchor="w")
+
         _section(f, "Custom instructions", "Who Valerie is and how she should work - like Custom Instructions in ChatGPT/Claude.")
         persona = tk.Text(f, height=7, width=70, wrap=tk.WORD, font=(FONT, 9))
         persona.insert("1.0", c.get("assistant", {}).get("persona", ""))
