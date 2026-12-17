@@ -20,3 +20,26 @@ Added Dec 16, 2026 from Jeremy. Design these after the current release; nothing 
 - It covers Gmail, Drive, Docs, Calendar, YouTube and YouTube Analytics, and other Google data useful to Valerie.
 - The user authorizes the script with Google's normal consent screen on their own account. Valerie stores only the web app URL and a shared secret. No Google password ever goes to Valerie.
 - Read-only by default. Any write action (send, edit, delete) is opt-in and still asks the user first.
+
+## Two editions: developer build and open-source build (Jeremy, Dec 16)
+- Every new feature lands in Jeremy's developer (admin) build first. He uses and tests it.
+- Only after he approves does it move into the open-source GitHub build. Unready features stay admin-only behind a feature flag, so the public code never needs them.
+
+## Check-ins from the ecosystem workers (recommended first step)
+- The Author, MOC and Cairn workers on the laptop each run a daily scheduled email check in their own ecosystem.
+- Each writes a short report to a known folder. Valerie reads the newest reports aloud at check-in.
+- Each ecosystem stays separate: Valerie never logs into those inboxes herself.
+- This uses what already exists and works offline; Valerie reads the last reports.
+
+## Developer-only: several Composio accounts
+- In the developer build, Valerie connects to the Author, MOC and Cairn Composio accounts on the laptop, one account per ecosystem, with no crossover, through Composio's MCP connection.
+- Online, she checks live ecosystem information. Offline, she works with the laptop workers (testing, Lab Tanks and Valerie builds) and syncs or pushes when the connection returns.
+
+## Simpler app, richer settings
+- Keep the main Valerie window slim. Move features into Settings and make those pages more visual and interactive.
+
+## First-run setup interview
+- Valerie interviews a new user: what they want to build or do, and which accounts to connect.
+- Accounts connect through Composio, or the Apps Script web-app guide, so Google passwords never touch Valerie.
+- She recommends skills and MCP connections that work well offline.
+- Idea: a dedicated public GitHub repo of offline-friendly skills and MCP servers that Valerie is built to recommend.
