@@ -862,7 +862,7 @@ class ValerieAssistantGUI:
             self.quick_mail_check(lower)
             return
 
-        import va_interview  # developer build: author interview mode
+        import va_interview  # journalist interview mode (open to all users)
         interview_reply = va_interview.handle_message(self.config, query)
         if interview_reply is not None:
             self.update_chat(self.bot_name, interview_reply)

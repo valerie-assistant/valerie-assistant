@@ -20,15 +20,26 @@ import os
 import config as cfg_mod
 
 
+BUILTIN_DIR = os.path.join(os.path.dirname(os.path.abspath(__file__)), "builtin_skills")
+
+
 def load_skills():
+    # Built-in skills ship with the program and load first. A user file in
+    # SKILLS_DIR with the same name overrides the built-in one.
     skills = {}
-    if not os.path.isdir(cfg_mod.SKILLS_DIR):
+    for folder in (BUILTIN_DIR, cfg_mod.SKILLS_DIR):
+        _load_folder(folder, skills)
+    return skills
+
+
+def _load_folder(folder, skills):
+    if not os.path.isdir(folder):
         return skills
-    for fname in sorted(os.listdir(cfg_mod.SKILLS_DIR)):
+    for fname in sorted(os.listdir(folder)):
         if not fname.endswith(".md"):
             continue
         try:
-            with open(os.path.join(cfg_mod.SKILLS_DIR, fname), encoding="utf-8") as f:
+            with open(os.path.join(folder, fname), encoding="utf-8") as f:
                 raw = f.read()
         except OSError:
             continue

@@ -125,7 +125,7 @@ def _descendants(w):
 
 
 class SettingsWindow:
-    PAGES = ["General", "Workspaces", "Voice & Mic", "Skills", "Connectors", "Tools", "Schedule", "Knowledge",
+    PAGES = ["General", "Setup", "Workspaces", "Voice & Mic", "Skills", "Connectors", "Tools", "Schedule", "Knowledge",
              "Integrations", "Calendar & Cloud"]
 
     def __init__(self, app):
@@ -250,6 +250,49 @@ class SettingsWindow:
 
     def ask(self, title, text):
         return messagebox.askyesno(title, text[:1500], parent=self.win)
+
+    # ------------------------------------------------------------ Setup
+    def page_setup(self, f):
+        import va_interview as vi
+        import va_setup as vs
+        _section(f, "First-run setup", "Valerie asks five quick questions. Answers are saved on this laptop only. "
+                 "No passwords, no tokens, and no account is connected from this page.")
+
+        card = tk.Frame(f, bg=BG); card.pack(anchor="w", fill=tk.X, pady=(6, 10))
+        _label(card, "1. Start the setup interview", size=10, bold=True).pack(anchor="w")
+        _label(card, "Click start, then answer Valerie in the chat window. She asks one question at a time.",
+               fg=MUTED).pack(anchor="w", pady=(2, 6))
+
+        def start():
+            first = vi.start_custom(vs.SETUP_TOPIC, vs.SETUP_QUESTIONS, cfg=self.cfg,
+                                    on_finish=lambda qa: vs.save_answers(qa))
+            self.note("Setup started. Answer in the chat window. First question: " + first.split("] ", 1)[-1])
+        _btn(card, "Start setup interview", start, primary=True).pack(anchor="w")
+
+        rec = tk.Frame(f, bg=BG); rec.pack(anchor="w", fill=tk.X, pady=(6, 10))
+        _label(rec, "2. Recommended connections", size=10, bold=True).pack(anchor="w")
+        _label(rec, vs.RECOMMENDATION, fg=MUTED).pack(anchor="w", pady=(2, 0))
+
+        saved = tk.Frame(f, bg=BG); saved.pack(anchor="w", fill=tk.X, pady=(6, 10))
+        _label(saved, "3. Saved answers", size=10, bold=True).pack(anchor="w")
+        info = _label(saved, "", fg=MUTED)
+        info.pack(anchor="w", pady=(2, 6))
+
+        def refresh():
+            data = vs.load_answers()
+            if data is None:
+                info.config(text="No setup answers saved yet.")
+            else:
+                n = len(data.get("questions", {}))
+                info.config(text=f"{n} answers saved at {vs.answers_path()}")
+
+        def clear():
+            if self.ask("Clear setup answers", "Delete the saved setup answers? This cannot be undone."):
+                vs.clear_answers()
+                refresh()
+                self.note("Setup answers cleared.")
+        _btn(saved, "Clear saved answers", clear).pack(anchor="w")
+        refresh()
 
     # ------------------------------------------------------------ General
     def page_general(self, f):

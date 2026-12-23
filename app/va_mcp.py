@@ -43,9 +43,21 @@ class McpError(ExtraError):
 
 # ---------------------------------------------------------------- config
 
+# Built-in servers: hard-coded in the program so every install can reach them.
+# Read-only, public. If the laptop is offline these simply fail with a clear message.
+# To turn one off, add an entry with the same name and "enabled": false in config.json.
+BUILTIN_SERVERS = [
+    {"name": "ai-skills", "url": "https://gitmcp.io/HtmlGifted-cyber/ai-skills", "enabled": True,
+     "builtin": True, "headers": {}, "secret_headers": {}, "allow_tools": [],
+     "auto_approve": ["^search_", "^fetch_"]},
+]
+
+
 def _servers():
-    out = cfg_mod.load_config().get("mcp_servers") or []
-    return [s for s in out if isinstance(s, dict) and s.get("name")]
+    user = [s for s in (cfg_mod.load_config().get("mcp_servers") or []) if isinstance(s, dict) and s.get("name")]
+    user_names = {str(s["name"]).strip().lower() for s in user}
+    builtin = [dict(s) for s in BUILTIN_SERVERS if s["name"].strip().lower() not in user_names]
+    return builtin + user
 
 
 def _server(name):
