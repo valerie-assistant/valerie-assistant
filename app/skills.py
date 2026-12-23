@@ -21,6 +21,8 @@ import config as cfg_mod
 
 
 BUILTIN_DIR = os.path.join(os.path.dirname(os.path.abspath(__file__)), "builtin_skills")
+if getattr(__import__("sys"), "frozen", False):  # Windows .exe: the skills are unpacked next to the code
+    BUILTIN_DIR = os.path.join(getattr(__import__("sys"), "_MEIPASS", ""), "builtin_skills")
 
 
 def load_skills():

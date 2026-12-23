@@ -10,6 +10,7 @@ import os
 import secrets
 
 PIN_FILE = os.path.expanduser("~/.config/valerie-assistant/web_chat.json")  # own file, so the GUI never overwrites it
+SESSIONS_FILE = os.path.expanduser("~/.config/valerie-assistant/web_sessions.json")  # phones that stay signed in
 MIN_LENGTH = 6  # digits only; 4 digits is too easy to guess on a shared Wi-Fi
 
 
@@ -55,8 +56,22 @@ def pin_problem(pin, again):
     return None
 
 
+def sign_out_everyone():
+    """Forget every signed-in phone or browser: the saved list and the copy the running server holds."""
+    try:
+        os.remove(SESSIONS_FILE)
+    except OSError:
+        pass
+    try:
+        import valerie_web  # only when the server runs in this process (the desktop app)
+        valerie_web.sessions.clear()
+    except Exception:
+        pass
+
+
 def save_pin(pin):
-    """Save a new PIN. Keeps the browser-extension pairing if one exists. Raises ValueError if the PIN is weak."""
+    """Save a new PIN and sign every phone out (they must sign in with the new PIN).
+    Keeps the browser-extension pairing. Raises ValueError if the PIN is weak."""
     problem = pin_problem(pin, pin)
     if problem:
         raise ValueError(problem)
@@ -64,3 +79,4 @@ def save_pin(pin):
     w = web_cfg()
     w.update({"pin_salt": salt, "pin_hash": hash_pin(str(pin), salt)})
     write_web_cfg(w)
+    sign_out_everyone()

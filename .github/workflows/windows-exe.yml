@@ -27,7 +27,7 @@ jobs:
         working-directory: app
         run: >
           pyinstaller --noconfirm --onefile --windowed --name Valerie
-          --add-data "../defaults;defaults"
+          --add-data "../defaults;defaults" --add-data "builtin_skills;builtin_skills"
           --hidden-import settings_ui --hidden-import theme
           gui_bot.py
       - uses: actions/upload-artifact@v4

@@ -15,6 +15,10 @@ for f in "$SRC"/*.py; do install -m 644 "$f" "$L/app/"; done
 # built-in skills ship with the program (loaded before the owner's own skills)
 mkdir -p "$L/app/builtin_skills"
 for f in "$SRC"/builtin_skills/*.md; do install -m 644 "$f" "$L/app/builtin_skills/"; done
+# Android app: copied in when VALERIE_APK points at a built valerie.apk, so the phone download works on any install
+if [ -n "${VALERIE_APK:-}" ] && [ -f "$VALERIE_APK" ]; then
+    mkdir -p "$L/downloads" && install -m 644 "$VALERIE_APK" "$L/downloads/valerie.apk"
+fi
 cp -r "$B/../defaults" "$L/defaults"
 install -m 755 "$B/setup_wizard.py" "$L/setup_wizard.py"
 install -m 644 "$B/requirements.txt" "$L/requirements.txt"

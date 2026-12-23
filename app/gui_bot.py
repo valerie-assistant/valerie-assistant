@@ -207,6 +207,19 @@ class ValerieAssistantGUI:
         from brain import warm_up
         threading.Thread(target=warm_up, args=(self.config,), daemon=True).start()
 
+        # Phone and browser chat: the desktop app is always running, so it hosts the web chat once a PIN exists.
+        try:
+            import valerie_web
+            valerie_web.start_in_background()
+            import va_security
+            for line in va_security.check_report():
+                if "open to your network" in line:
+                    import config as _cfg
+                    _cfg.log_activity("network check", line)
+        except Exception as e:  # never stop the desktop app over the phone chat
+            import config as _cfg
+            _cfg.log_activity("web chat: not started", str(e))
+
         if self.config.get("speech_input", {}).get("enabled", True) and listen.available():
             size = self.config.get("speech_input", {}).get("model_size", "tiny")
             threading.Thread(target=listen.preload, args=(size,), daemon=True).start()

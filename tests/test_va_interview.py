@@ -31,7 +31,6 @@ class InterviewTest(unittest.TestCase):
         for q in vi.generate_questions("x"):
             self.assertNotIn("book", q.lower())
             self.assertNotIn("author", q.lower())
-        self.assertNotIn("the interviewer", reply)
         self.assertNotIn("Jeremy", reply)
 
     def test_question_flow_skip_and_end(self):

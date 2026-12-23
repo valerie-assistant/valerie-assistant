@@ -24,15 +24,33 @@ from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
 
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
 import config as cfg_mod  # noqa: E402
+import web_pin  # noqa: E402
+log_activity = cfg_mod.log_activity
 from brain import run_agent_loop  # noqa: E402
 
 # Override with VALERIE_WEB_HOST / VALERIE_WEB_PORT when the server moves to another device.
 HOST = os.environ.get("VALERIE_WEB_HOST", "0.0.0.0")
 PORT = int(os.environ.get("VALERIE_WEB_PORT", "8790"))
 FOCUSES = ("author", "coaching", "both")
-APK = os.path.expanduser("~/Documents/Projects/local-app-wrapper/out/valerie.apk")
+# Where the Android app comes from. Nothing is hard-coded to one computer: the first file found wins,
+# and if none exists the phone is sent to the public release page instead.
+APK_NAME = "valerie.apk"
+APK_RELEASE_PAGE = "https://github.com/valerie-assistant/valerie-assistant/releases/latest"
+
+
+def apk_path():
+    """Return the local APK file, or None. Looks in: the owner's setting, the Valerie data folder,
+    then the 'downloads' folder next to the app (the Linux package and the portable build put it there)."""
+    custom = str(web_cfg().get("apk_path") or "")
+    candidates = [custom] if custom else []
+    candidates.append(os.path.join(cfg_mod.DATA_DIR, "downloads", APK_NAME))
+    candidates.append(os.path.join(os.path.dirname(os.path.abspath(__file__)), "..", "downloads", APK_NAME))
+    for c in candidates:
+        if c and os.path.isfile(c):
+            return c
+    return None
 SESSION_DAYS = 3650  # sessions last until "Log out" is pressed (and survive server restarts)
-SESSIONS_FILE = os.path.expanduser("~/.config/valerie-assistant/web_sessions.json")
+SESSIONS_FILE = web_pin.SESSIONS_FILE
 sessions = {}  # token -> {"expires": ts, "focus": f, "histories": {focus: [...]}}
 EXT_ORIGIN = "chrome-extension://"  # the browser extension's pages
 EXT_TOKEN_KEY = "ext_token_hash"  # sha256 of the pairing token, kept in PIN_FILE
@@ -118,9 +136,12 @@ class Handler(BaseHTTPRequestHandler):
 
     def _allowed(self):
         try:
-            return ipaddress.ip_address(self.client_address[0]).is_private
+            ok = ipaddress.ip_address(self.client_address[0]).is_private
         except ValueError:
-            return False
+            ok = False
+        if not ok:
+            _note_refused(self.client_address[0])
+        return ok
 
     def _session(self):
         for part in self.headers.get("Cookie", "").split(";"):
@@ -253,12 +274,16 @@ class Handler(BaseHTTPRequestHandler):
         if self.path in ("/", "/index.html"):
             return self._send(200, PAGE.encode(), "text/html; charset=utf-8")
         if self.path == "/download":
-            try:
-                with open(APK, "rb") as f:
-                    return self._send(200, f.read(), "application/vnd.android.package-archive",
-                                      {"Content-Disposition": 'attachment; filename="valerie.apk"'})
-            except OSError:
-                return self._send(404, {"error": "app not built yet"})
+            local = apk_path()
+            if local:
+                try:
+                    with open(local, "rb") as f:
+                        return self._send(200, f.read(), "application/vnd.android.package-archive",
+                                          {"Content-Disposition": 'attachment; filename="valerie.apk"'})
+                except OSError:
+                    pass
+            # No local copy: send the phone to the public release page.
+            return self._send(302, b"", "text/plain", {"Location": APK_RELEASE_PAGE})
         if self.path == "/manifest.json":
             return self._send(200, {"name": "Valerie", "short_name": "Valerie", "start_url": "/",
                                     "display": "standalone", "background_color": "#0d0f1a",
@@ -294,6 +319,7 @@ class Handler(BaseHTTPRequestHandler):
                     return self._send(429, {"error": "Too many wrong PINs. Try again in a few minutes."})
                 if not check_pin(str(body.get("pin", ""))):
                     fails["count"] += 1
+                    log_activity("web chat: wrong PIN", self.client_address[0])
                     if fails["count"] >= 5:
                         fails["count"], fails["until"] = 0, time.time() + 300
                     return self._send(401, {"error": "Wrong PIN."})
@@ -593,6 +619,32 @@ def pair_extension():
     print("Paste this token into the Valerie extension's Options page:")
     print(token)
     print("Pairing again replaces the old token. Keep it private.")
+
+
+# Refused addresses are logged once every few minutes each, so a scanner can't fill the log.
+_refused_last = {}
+
+
+def _note_refused(addr):
+    now = time.time()
+    if now - _refused_last.get(addr, 0) > 300:
+        _refused_last[addr] = now
+        log_activity("web chat: refused a connection from outside the home network", addr)
+
+
+def start_in_background():
+    """Start the web chat inside the desktop app (only once a PIN exists). Returns the server or None."""
+    if not web_cfg().get("pin_hash"):
+        return None
+    _load_sessions()
+    try:
+        srv = ThreadingHTTPServer((HOST, PORT), Handler)
+    except OSError as e:
+        log_activity("web chat: could not start", f"port {PORT}: {e}")
+        return None
+    threading.Thread(target=srv.serve_forever, daemon=True).start()
+    log_activity("web chat: started", f"port {PORT}")
+    return srv
 
 
 def serve():

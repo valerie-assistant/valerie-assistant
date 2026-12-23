@@ -293,8 +293,24 @@ class SettingsWindow:
             pin1.delete(0, tk.END); pin2.delete(0, tk.END)
             refresh_pin()
             self.note("Phone and web chat PIN saved.")
-        _btn(pin_card, "Save PIN", set_pin_now, primary=True).pack(anchor="w", pady=(6, 0))
+        def sign_out_phones():
+            wp.sign_out_everyone()
+            self.note("Every phone and browser is signed out. They will ask for the PIN again.")
+        btns = tk.Frame(pin_card, bg=BG); btns.pack(anchor="w", pady=(6, 0))
+        _btn(btns, "Save PIN", set_pin_now, primary=True).pack(side=tk.LEFT)
+        _btn(btns, "Sign out all phones", sign_out_phones).pack(side=tk.LEFT, padx=(8, 0))
         refresh_pin()
+
+        # Network safety: what this computer is listening on, in plain words.
+        import va_security
+        net_card = tk.Frame(f, bg=BG); net_card.pack(anchor="w", fill=tk.X, pady=(6, 10))
+        _label(net_card, "Network safety", size=10, bold=True).pack(anchor="w")
+        net_info = _label(net_card, "Press the button to check which ports this computer opens to your network.", fg=MUTED)
+        net_info.pack(anchor="w", pady=(2, 6))
+
+        def run_port_check():
+            net_info.config(text="\n".join(va_security.check_report()))
+        _btn(net_card, "Check open ports", run_port_check).pack(anchor="w")
 
         rec = tk.Frame(f, bg=BG); rec.pack(anchor="w", fill=tk.X, pady=(6, 10))
         _label(rec, "2. Recommended connections", size=10, bold=True).pack(anchor="w")
