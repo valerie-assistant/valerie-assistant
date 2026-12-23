@@ -51,6 +51,9 @@ def check_for_update(current=None, fetch=None):
     out = {"current": current, "latest": None, "update_available": False, "page": PAGE_URL, "error": None}
     try:
         latest = fetch()
+    except urllib.error.HTTPError as e:
+        out["error"] = "GitHub answered with an error (%s) for the version file, so the update check could not run." % e.code
+        return out
     except (urllib.error.URLError, OSError, ValueError) as e:
         out["error"] = "Could not reach GitHub to check for updates (%s). Try again when the laptop is online." % (
             type(e).__name__,)
