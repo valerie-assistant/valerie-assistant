@@ -263,6 +263,12 @@ def _run_approved(kind, payload):
     if kind == "mcp":
         import va_mcp
         return va_mcp.execute_approved(payload)
+    if kind == "skill_rollback":
+        import va_skill_refresh
+        return va_skill_refresh.rollback()
+    if kind == "skill_refresh":
+        import va_skill_refresh
+        return va_skill_refresh.install(payload)
     if kind == "baseline":
         import va_network
         return va_network.accept_baseline()

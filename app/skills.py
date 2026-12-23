@@ -29,8 +29,19 @@ def load_skills():
     # Built-in skills ship with the program and load first. A user file in
     # SKILLS_DIR with the same name overrides the built-in one.
     skills = {}
-    for folder in (BUILTIN_DIR, cfg_mod.SKILLS_DIR):
-        _load_folder(folder, skills)
+    _load_folder(BUILTIN_DIR, skills)
+    # Vetted online skills (installed by the owner's approval) add names only; they never replace a built-in.
+    try:
+        import va_skill_refresh
+        online = va_skill_refresh.installed_dir()
+    except Exception:  # noqa: BLE001
+        online = None
+    if online:
+        extra = {}
+        _load_folder(online, extra)
+        for k, v in extra.items():
+            skills.setdefault(k, v)
+    _load_folder(cfg_mod.SKILLS_DIR, skills)
     return skills
 
 

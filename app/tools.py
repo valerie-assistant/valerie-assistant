@@ -243,6 +243,9 @@ TOOL_SCHEMAS = [
     {"name": "security_check",
      "description": "Intrusion check: new listening ports, remote logins, failed logins, new startup programs, unknown devices, compared with the saved normal baseline. Use for 'am I hacked', 'security check', 'is anyone in my laptop'.",
      "parameters": _obj()},
+    {"name": "skill_refresh",
+     "description": "Vetted online skills from the ai-skills Valerie folder. action 'check' downloads and checks the newest skill files WITHOUT installing; 'install' asks the owner to approve the checked files (installs only that exact content); 'rollback' asks the owner to return to the previous install. Nothing runs automatically.",
+     "parameters": _obj({"action": {"type": "string", "enum": ["check", "install", "rollback"]}}, ["action"])},
     {"name": "job_list",
      "description": "List this workspace's recent specialist and free jobs with their ids and status.",
      "parameters": _obj({"workspace": {"type": "string", "description": "Optional workspace id."}})},
@@ -686,6 +689,28 @@ def execute_tool(name, args, update_chat=None):
             import va_specialists
             result = va_specialists.run_specialist(args["specialist"], args["task"], cfg,
                                                    workspace=args.get("workspace"), requested_by="assistant")
+        elif name == "skill_refresh":
+            import va_skill_refresh as sr
+            import va_extras
+            act = args.get("action")
+            try:
+                if act == "check":
+                    result = sr.summary(sr.check())
+                elif act == "install":
+                    m = sr.latest_staged()
+                    if not m or not m["files"]:
+                        result = "Nothing is checked yet. Ask me to check the Valerie skills first."
+                    else:
+                        result = va_extras.owner_gate("skill_refresh", "Install these Valerie skills?",
+                                                      sr.summary(m), sr.payload_for(m), confirm=CONFIRM)
+                elif act == "rollback":
+                    result = va_extras.owner_gate("skill_rollback", "Go back to the previous skills?",
+                                                  "Returns the online Valerie skills to the previous install.", {},
+                                                  confirm=CONFIRM)
+                else:
+                    result = "Unknown action."
+            except sr.RefreshError as e:
+                result = str(e)
         elif name == "job_list":
             import va_jobs
             ws = args.get("workspace") or va_jobs.default_workspace(cfg)
