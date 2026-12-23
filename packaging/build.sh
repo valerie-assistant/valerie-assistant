@@ -12,6 +12,9 @@ mkdir -p "$P/DEBIAN" "$L/app" "$P/usr/bin" "$P/usr/share/applications" \
 
 # --- app code (no caches, no snapshots, no user data)
 for f in "$SRC"/*.py; do install -m 644 "$f" "$L/app/"; done
+# built-in skills ship with the program (loaded before the owner's own skills)
+mkdir -p "$L/app/builtin_skills"
+for f in "$SRC"/builtin_skills/*.md; do install -m 644 "$f" "$L/app/builtin_skills/"; done
 cp -r "$B/../defaults" "$L/defaults"
 install -m 755 "$B/setup_wizard.py" "$L/setup_wizard.py"
 install -m 644 "$B/requirements.txt" "$L/requirements.txt"

@@ -269,6 +269,33 @@ class SettingsWindow:
             self.note("Setup started. Answer in the chat window. First question: " + first.split("] ", 1)[-1])
         _btn(card, "Start setup interview", start, primary=True).pack(anchor="w")
 
+        # Phone / web chat PIN (the Valerie app and browsers on the home Wi-Fi ask for it)
+        import web_pin as wp
+        pin_card = tk.Frame(f, bg=BG); pin_card.pack(anchor="w", fill=tk.X, pady=(6, 10))
+        _label(pin_card, "Phone and web chat PIN", size=10, bold=True).pack(anchor="w")
+        pin_info = _label(pin_card, "", fg=MUTED)
+        pin_info.pack(anchor="w", pady=(2, 6))
+        pin_row = tk.Frame(pin_card, bg=BG); pin_row.pack(anchor="w")
+        pin1 = tk.Entry(pin_row, width=14, show="*", font=(FONT, 10)); pin1.pack(side=tk.LEFT)
+        pin2 = tk.Entry(pin_row, width=14, show="*", font=(FONT, 10)); pin2.pack(side=tk.LEFT, padx=(8, 0))
+
+        def refresh_pin():
+            pin_info.config(text=("A PIN is set. Type a new one below to change it." if wp.has_pin()
+                                  else "No PIN yet. Phones and browsers can't chat with Valerie until you set one "
+                                       "(at least %d digits)." % wp.MIN_LENGTH))
+
+        def set_pin_now():
+            problem = wp.pin_problem(pin1.get().strip(), pin2.get().strip())
+            if problem:
+                self.note(problem)
+                return
+            wp.save_pin(pin1.get().strip())
+            pin1.delete(0, tk.END); pin2.delete(0, tk.END)
+            refresh_pin()
+            self.note("Phone and web chat PIN saved.")
+        _btn(pin_card, "Save PIN", set_pin_now, primary=True).pack(anchor="w", pady=(6, 0))
+        refresh_pin()
+
         rec = tk.Frame(f, bg=BG); rec.pack(anchor="w", fill=tk.X, pady=(6, 10))
         _label(rec, "2. Recommended connections", size=10, bold=True).pack(anchor="w")
         _label(rec, vs.RECOMMENDATION, fg=MUTED).pack(anchor="w", pady=(2, 0))

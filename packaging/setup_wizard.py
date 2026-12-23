@@ -29,6 +29,7 @@ APP_ROOT = os.path.dirname(os.path.abspath(__file__))
 sys.path.insert(0, os.path.join(APP_ROOT, "app"))
 import config as cfg_mod  # noqa: E402  (stdlib-only module)
 import workspaces as W    # noqa: E402
+import web_pin as WP      # noqa: E402  (stdlib-only: the phone / web chat PIN)
 
 DATA = cfg_mod.DATA_DIR
 VENV = os.path.join(DATA, "venv")
@@ -255,6 +256,16 @@ class Wizard:
         cfg = cfg_mod.load_config()
         self.text("What should Valerie call you?", 11, True)
         self.name = tk.Entry(self.body, width=30, font=(FONT, 11)); self.name.insert(0, cfg.get("owner", "")); self.name.pack(anchor="w")
+        self.text("Phone and web chat PIN", 11, True, pady=(16, 2))
+        has = WP.has_pin()
+        self.text(("A PIN is already set. Leave these blank to keep it, or type a new one." if has else
+                   "Your phone (the Valerie app or any browser on your home Wi-Fi) asks for this PIN before it "
+                   "can chat with Valerie. Use at least %d digits." % WP.MIN_LENGTH), 9, fg=MUTED)
+        pins = tk.Frame(self.body, bg=BG); pins.pack(anchor="w")
+        tk.Label(pins, text="PIN", bg=BG, fg=MUTED, font=(FONT, 8)).grid(row=0, column=0, sticky="w")
+        tk.Label(pins, text="Type it again", bg=BG, fg=MUTED, font=(FONT, 8)).grid(row=0, column=1, sticky="w", padx=(10, 0))
+        self.pin1 = tk.Entry(pins, width=14, show="*", font=(FONT, 11)); self.pin1.grid(row=1, column=0)
+        self.pin2 = tk.Entry(pins, width=14, show="*", font=(FONT, 11)); self.pin2.grid(row=1, column=1, padx=(10, 0))
         self.text("Workspaces", 11, True, pady=(16, 2))
         self.text("Separate areas Valerie keeps apart - e.g. 'Work' and 'Home', or two businesses. Each gets its own "
                   "mailbox, memory, knowledge and time zone. You can add mail details later in Settings > Workspaces.",
@@ -276,6 +287,14 @@ class Wizard:
         self.next_cb = self.finish
 
     def finish(self):
+        pin = self.pin1.get().strip()
+        if pin or not WP.has_pin():
+            problem = WP.pin_problem(pin, self.pin2.get().strip())
+            if problem:
+                messagebox.showerror("Phone PIN", problem + " Please fix it to finish setup.", parent=self.root)
+                return
+        if pin:
+            WP.save_pin(pin)
         cfg = cfg_mod.load_config()
         cfg["owner"] = self.name.get().strip()
         wss = {}

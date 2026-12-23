@@ -72,32 +72,8 @@ TOOL_WORDS = {"tv": "Talking to the TV", "mail_list": "Checking your mail", "mai
               "sheet_read": "Reading a Google Sheet", "doc_read": "Reading a Google Doc", "use_connector": "Using a connector", "network_check": "Testing your internet speed", "security_check": "Running a security check", "security_accept": "Saving the new normal"}
 
 
-def hash_pin(pin, salt):
-    return hashlib.pbkdf2_hmac("sha256", pin.encode(), bytes.fromhex(salt), 200_000).hex()
-
-
-PIN_FILE = os.path.expanduser("~/.config/valerie-assistant/web_chat.json")  # own file, so the GUI never overwrites it
-
-
-def web_cfg():
-    try:
-        with open(PIN_FILE) as f:
-            return json.load(f)
-    except (OSError, ValueError):
-        return {}
-
-
-def _write_web_cfg(w):
-    with open(PIN_FILE, "w") as f:
-        json.dump(w, f)
-    os.chmod(PIN_FILE, 0o600)
-
-
-def check_pin(pin):
-    w = web_cfg()
-    if not w.get("pin_hash"):
-        return False
-    return hmac.compare_digest(hash_pin(pin, w["pin_salt"]), w["pin_hash"])
+from web_pin import PIN_FILE, check_pin, hash_pin, web_cfg, write_web_cfg  # noqa: E402  (shared with the setup wizard)
+_write_web_cfg = write_web_cfg
 
 
 def _is_this_computer(addr):
@@ -595,18 +571,18 @@ req('GET','/api/me',null,function(s){if(s===200)start()});
 
 
 def set_pin():
-    pin = getpass.getpass("New Valerie web chat PIN (4+ digits): ")
-    if len(pin) < 4 or pin != getpass.getpass("Again: "):
-        sys.exit("PINs didn't match or too short. Nothing changed.")
-    save_pin(pin)
+    import web_pin
+    pin = getpass.getpass("New Valerie web chat PIN (%d+ digits): " % web_pin.MIN_LENGTH)
+    problem = web_pin.pin_problem(pin, getpass.getpass("Again: "))
+    if problem:
+        sys.exit(problem + " Nothing changed.")
+    web_pin.save_pin(pin)
     print("PIN saved.")
 
 
 def save_pin(pin):
-    salt = secrets.token_hex(16)
-    w = web_cfg()  # keep the extension pairing when the PIN changes
-    w.update({"pin_salt": salt, "pin_hash": hash_pin(pin, salt)})
-    _write_web_cfg(w)
+    import web_pin
+    web_pin.save_pin(pin)
 
 
 def pair_extension():
