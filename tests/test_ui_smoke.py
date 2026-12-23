@@ -80,6 +80,7 @@ class TestSettingsRoundTrip(UiCase):
                 json.dump(self.saved[0], f, indent=1, sort_keys=True)
         with open(FIXTURE) as f:
             expected = json.load(f)
+        expected = json.loads(json.dumps(expected).replace("{HOME}", os.path.expanduser("~")))
         self.assertEqual(json.loads(json.dumps(self.saved[0])), expected)
 
 

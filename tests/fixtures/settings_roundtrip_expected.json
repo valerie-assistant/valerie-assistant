@@ -61,11 +61,11 @@
  },
  "files": {
   "read_dirs": [
-   "/home/wwm/.local/share/valerie-assistant/knowledge",
-   "/home/wwm/Documents"
+   "{HOME}/.local/share/valerie-assistant/knowledge",
+   "{HOME}/Documents"
   ],
   "search_roots": [
-   "/home/wwm"
+   "{HOME}"
   ]
  },
  "focus": "both",
@@ -81,14 +81,14 @@
  },
  "knowledge": {
   "dirs": [
-   "/home/wwm/.local/share/valerie-assistant/knowledge"
+   "{HOME}/.local/share/valerie-assistant/knowledge"
   ],
   "max_context_chars": 2200,
   "max_file_kb": 2048,
   "top_k": 3
  },
  "library": {
-  "extra_zim_dir": "/media/wwm/16D4253ED425218B/Offline-Library/"
+  "extra_zim_dir": ""
  },
  "mail_after_report": "read",
  "mail_source": "auto",
