@@ -10,6 +10,23 @@ import json, os, re, socket, subprocess, time
 
 
 
+def is_home_network_address(addr):
+    """True only for private (home-network) IPv4 addresses and this laptop's loopback. Anything else is refused."""
+    import ipaddress
+    try:
+        ip = ipaddress.ip_address(str(addr or "").strip())
+    except ValueError:
+        return False
+    if ip.version != 4:
+        return False
+    if ip.is_loopback:
+        return True
+    # Only the three home-network ranges. Python's is_private also counts documentation ranges, so do not use it.
+    home = (ipaddress.ip_network("10.0.0.0/8"), ipaddress.ip_network("172.16.0.0/12"),
+            ipaddress.ip_network("192.168.0.0/16"))
+    return any(ip in net for net in home)
+
+
 def _watch():
     try:
         import config as cfg_mod

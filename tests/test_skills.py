@@ -28,6 +28,11 @@ class BuiltinSkillsTest(unittest.TestCase):
         loaded = skills.load_skills()
         self.assertEqual(loaded["setup-guide"]["description"], "My own setup")
 
+    def test_lan_skills_are_built_in(self):
+        loaded = skills.load_skills()
+        for name in ("lan-scope", "lan-device-inventory", "lan-device-control", "lan-computer-help"):
+            self.assertIn(name, loaded)
+
     def test_missing_user_folder_does_not_crash(self):
         cfg_mod.SKILLS_DIR = os.path.join(self.user_dir, "does-not-exist")
         loaded = skills.load_skills()
