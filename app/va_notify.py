@@ -192,8 +192,9 @@ def notify(title, message, priority="default", tags=None, urgent=False, click_ur
     if method not in METHODS:
         return "Unknown alert method '%s'. Use ntfy, desktop or none." % method
     if not urgent and _quiet_now(n):
-        _log("held", "quiet hours: %s" % _redact(title))
-        return ("It's quiet hours right now, so this wasn't sent. "
+        # Routine alerts wait for the end of quiet hours (flush_deferred sends them); urgent ones never wait.
+        _defer(title, message, priority, tags, click_url)
+        return ("It's quiet hours right now, so I'll send this when they end. "
                 "Use urgent=True if it can't wait.")
     title = _redact(title)
     message = _redact(message)
@@ -201,6 +202,44 @@ def notify(title, message, priority="default", tags=None, urgent=False, click_ur
     if method == "ntfy":
         return _ntfy_send(n, title, message, prio, tags, click_url)
     return _desktop_send(title, message, prio)
+
+
+DEFERRED = os.path.join(cfg_mod.DATA_DIR, "notify_deferred.jsonl")
+
+
+def _defer(title, message, priority, tags, click_url):
+    rec = {"title": _redact(title), "message": _redact(message), "priority": priority,
+           "tags": tags, "click_url": click_url, "when": datetime.datetime.now().isoformat(timespec="minutes")}
+    os.makedirs(os.path.dirname(DEFERRED), exist_ok=True)
+    with open(DEFERRED, "a", encoding="utf-8") as f:
+        f.write(json.dumps(rec) + "\n")
+    _log("deferred", "quiet hours: %s" % rec["title"])
+
+
+def deferred_count():
+    try:
+        with open(DEFERRED, encoding="utf-8") as f:
+            return sum(1 for line in f if line.strip())
+    except OSError:
+        return 0
+
+
+def flush_deferred(send=None):
+    """Send the routine alerts held during quiet hours once they have ended. Returns how many were sent.
+    Call it on a timer; it does nothing while quiet hours last or when nothing is waiting."""
+    n = _settings()
+    if not os.path.exists(DEFERRED) or _quiet_now(n) or n.get("method") in (None, "none"):
+        return 0
+    with open(DEFERRED, encoding="utf-8") as f:
+        items = [json.loads(line) for line in f if line.strip()]
+    sent = 0
+    send = send or (lambda it: notify(it["title"], it["message"], it.get("priority", "default"),
+                                      it.get("tags"), False, it.get("click_url")))
+    for it in items:
+        send(it)
+        sent += 1
+    os.remove(DEFERRED)
+    return sent
 
 
 # ---------- asking the owner ----------
@@ -223,6 +262,36 @@ def _poll_for(n, rid, since):
         if o.get("event") == "message" and msg.startswith(rid + "|"):
             return msg[len(rid) + 1:]
     return None
+
+
+def ask_approval(kind, summary, payload, timeout_min=10):
+    """Ask the owner's phone to approve ONE exact action. The request is bound to kind+payload and expires.
+    Returns (state, rid). The caller must still call va_approval.consume(rid, kind, payload) before acting."""
+    import va_approval
+    rid = va_approval.new(kind, summary, payload, ttl_min=timeout_min)
+    n = _settings()
+    if n.get("method") != "ntfy" or not n.get("topic") or not n.get("reply_topic"):
+        return "not-sent", rid
+    reply_url = "%s/%s" % (n["ntfy_server"], n["reply_topic"])
+    actions = [{"action": "http", "label": lab, "url": reply_url, "method": "POST",
+                "body": "%s|%s" % (rid, lab), "clear": True} for lab in ("Approve", "Deny")]
+    body = {"topic": n["topic"], "title": "Approve this action?", "message": _redact(summary),
+            "priority": 4, "tags": ["question"], "actions": actions}
+    start = int(time.time())
+    try:
+        r = requests.post(n["ntfy_server"], json=body, headers=_headers(n), timeout=TIMEOUT)
+    except requests.RequestException:
+        return "not-sent", rid
+    if r.status_code != 200:
+        return "not-sent", rid
+    _log("asked", "approval %s: %s" % (rid, _redact(summary)[:120]))
+    deadline = time.time() + float(timeout_min) * 60
+    while time.time() < deadline:
+        choice = _poll_for(n, rid, start)
+        if choice is not None:
+            return va_approval.answer(rid, choice), rid
+        time.sleep(min(POLL_EVERY, max(0.0, deadline - time.time())))
+    return va_approval.expire(rid), rid   # no answer in time
 
 
 def ask_owner(question, options=("Yes", "No"), timeout_min=30, details=""):
@@ -258,7 +327,8 @@ def ask_owner(question, options=("Yes", "No"), timeout_min=30, details=""):
         answer = _poll_for(n, rid, start)
         if answer is not None:
             _log("answered", "%s | %s" % (question, answer))
-            return "Owner answered: %s" % answer
+            return ("Owner answered: %s. This is only the answer to a question; it does not approve any action."
+                    % answer)
         if time.time() >= deadline:
             break
         time.sleep(min(POLL_EVERY, max(0.0, deadline - time.time())))

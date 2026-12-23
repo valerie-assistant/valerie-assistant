@@ -243,6 +243,12 @@ TOOL_SCHEMAS = [
     {"name": "security_check",
      "description": "Intrusion check: new listening ports, remote logins, failed logins, new startup programs, unknown devices, compared with the saved normal baseline. Use for 'am I hacked', 'security check', 'is anyone in my laptop'.",
      "parameters": _obj()},
+    {"name": "job_list",
+     "description": "List this workspace's recent specialist and free jobs with their ids and status.",
+     "parameters": _obj({"workspace": {"type": "string", "description": "Optional workspace id."}})},
+    {"name": "job_cancel",
+     "description": "Cancel one of this workspace's queued or running jobs by its id, e.g. job-3. Stops a running free job.",
+     "parameters": _obj({"job_id": {"type": "string"}, "workspace": {"type": "string"}}, ["job_id"])},
     {"name": "security_accept",
      "description": "Only when the owner says the current setup is fine: save the current ports and startup items as the new normal baseline.",
      "parameters": _obj()},
@@ -573,9 +579,12 @@ def execute_tool(name, args, update_chat=None):
         elif name == "mcp_call":
             result = va_mcp.call(args["server"], args["tool"], args.get("arguments_json", "{}"), confirm=CONFIRM)
         elif name == "free_job":
-            result = va_extras.free_job(args["project"], args["task"], confirm=CONFIRM)
+            import va_jobs
+            result = va_extras.free_job(args["project"], args["task"], confirm=CONFIRM,
+                                        workspace=args.get("workspace") or va_jobs.default_workspace(cfg))
         elif name == "free_job_result":
-            result = va_extras.free_job_result()
+            import va_jobs
+            result = va_extras.free_job_result(args.get("workspace") or va_jobs.default_workspace(cfg))
         elif name == "tv":
             import tv_control
             try:
@@ -640,8 +649,11 @@ def execute_tool(name, args, update_chat=None):
             import va_network
             result = va_network.security_check()
         elif name == "security_accept":
+            import va_extras
             import va_network
-            result = va_network.accept_baseline()
+            result = va_extras.owner_gate("baseline", "Save this as your normal setup?",
+                                          "Replaces the saved list of normal ports and startup items with what runs now.",
+                                          {}, confirm=CONFIRM)
         elif name == "docs_search":
             import va_docs
             result = va_docs.search_docs(args["query"], int(args.get("k") or 5))
@@ -672,7 +684,18 @@ def execute_tool(name, args, update_chat=None):
             result = va_specialists.list_specialists(args.get("query", ""))
         elif name == "use_specialist":
             import va_specialists
-            result = va_specialists.run_specialist(args["specialist"], args["task"], cfg)
+            result = va_specialists.run_specialist(args["specialist"], args["task"], cfg,
+                                                   workspace=args.get("workspace"), requested_by="assistant")
+        elif name == "job_list":
+            import va_jobs
+            ws = args.get("workspace") or va_jobs.default_workspace(cfg)
+            va_jobs.reconcile()
+            rows = va_jobs.list_jobs(ws)
+            result = "\n".join(f"{j['id']} {j['kind']} {j['status']} (asked by {j['requested_by']}) {j['task'][:80]}"
+                               for j in rows) or "No jobs in this workspace yet."
+        elif name == "job_cancel":
+            import va_jobs
+            result = va_jobs.cancel(args["job_id"], args.get("workspace") or va_jobs.default_workspace(cfg))
         elif name == "cameras":
             import va_cameras
             act, cam = args.get("action"), args.get("name", "")

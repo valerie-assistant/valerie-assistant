@@ -166,20 +166,22 @@ def network_check(run_speed_test=True):
     return ". ".join(facts) + "."
 
 
-def _baseline(name, current):
-    """Compare a set of items with the saved baseline; save the baseline on first run."""
-    os.makedirs(_guard_dir(), exist_ok=True)
+def _baseline(name, current, save=False):
+    """Compare a set of items with the saved baseline. Read-only unless save=True (owner-approved path only)."""
     p = os.path.join(_guard_dir(), name + ".json")
     if not os.path.exists(p):
-        with open(p, "w") as f:
-            json.dump(sorted(current), f)
+        if save:
+            os.makedirs(_guard_dir(), exist_ok=True)
+            with open(p, "w") as f:
+                json.dump(sorted(current), f)
         return set(), True
     with open(p) as f:
         known = set(json.load(f))
     return set(current) - known, False
 
 
-def security_check():
+def security_check(save=False):
+    """Read-only by default. save=True writes the normal baseline; only accept_baseline() (owner-approved) passes it."""
     facts = []
     # 1. listening ports open to the network (not just localhost)
     ports = set()
@@ -192,9 +194,9 @@ def security_check():
             if p[0] == "udp" and not prog and port.isdigit() and int(port) >= 32768:
                 addr = addr.rsplit(":", 1)[0] + ":random"   # system's random UDP port, new each boot
             ports.add(f"{p[0]} {addr} {prog.group(1) if prog else '?'}")
-    new, first = _baseline("ports", ports)
+    new, first = _baseline("ports", ports, save)
     facts.append(f"{len(ports)} programs are listening for network connections" +
-                 (" (saved as your normal baseline)" if first else
+                 (" (no saved normal yet; ask me to save this as normal)" if first else
                   f"; NEW since baseline: {', '.join(sorted(new))}" if new else "; all match your normal baseline"))
     # 2. remote logins / sessions
     who = [l for l in _sh("who").splitlines() if re.search(r"\(\d+\.\d+\.\d+\.\d+\)", l)]
@@ -210,9 +212,9 @@ def security_check():
     items |= {"user-service:" + l.split()[0] for l in
               _sh("systemctl --user list-unit-files --state=enabled --no-legend").splitlines() if l.strip()}
     items |= {"cron:" + l for l in _sh("crontab -l 2>/dev/null").splitlines() if l.strip() and not l.startswith("#")}
-    new, first = _baseline("startup", items)
+    new, first = _baseline("startup", items, save)
     facts.append(f"{len(items)} things start automatically" +
-                 (" (saved as baseline)" if first else
+                 (" (no saved normal yet)" if first else
                   f"; NEW since baseline: {', '.join(sorted(new))}" if new else "; nothing new"))
     # 4. unknown devices on the network
     try:
@@ -228,10 +230,18 @@ def security_check():
 
 
 def accept_baseline():
-    """Owner confirmed the current ports/startup items are fine: make them the new normal."""
+    """Owner-approved only (through va_extras.owner_gate): make the current ports/startup items the new normal."""
     for n in ("ports", "startup"):
         p = os.path.join(_guard_dir(), n + ".json")
         if os.path.exists(p):
             os.remove(p)
-    security_check()
+    security_check(save=True)
     return "Done. I saved what's running now as the new normal."
+
+
+def repair_guidance(problem=""):
+    """No automatic repairs exist. Give safe, read-first steps instead of changing anything."""
+    return ("I won't change anything on this laptop by myself. Safe steps for " + (problem or "this") + ": "
+            "1) run the check again and note the exact line that looks wrong; "
+            "2) if it is a new port or startup item, find the program name and check that you installed it; "
+            "3) only if you are sure it is yours, ask me to save the current setup as normal, which needs your OK.")

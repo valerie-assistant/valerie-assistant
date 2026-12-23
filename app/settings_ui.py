@@ -312,6 +312,39 @@ class SettingsWindow:
             net_info.config(text="\n".join(va_security.check_report()))
         _btn(net_card, "Check open ports", run_port_check).pack(anchor="w")
 
+        # Quiet hours: routine phone alerts wait until they end; urgent ones always come through.
+        import va_notify
+        qh_card = tk.Frame(f, bg=BG); qh_card.pack(anchor="w", fill=tk.X, pady=(6, 10))
+        _label(qh_card, "Quiet hours for phone alerts", size=10, bold=True).pack(anchor="w")
+        _label(qh_card, "Routine alerts wait until quiet hours end. Urgent alerts always come through. "
+                        "Use 24-hour times, like 22:00 and 07:00. Leave both empty to turn quiet hours off.",
+               fg=MUTED).pack(anchor="w", pady=(2, 4))
+        qh_row = tk.Frame(qh_card, bg=BG); qh_row.pack(anchor="w")
+        _label(qh_row, "From").pack(side=tk.LEFT)
+        qh_start = tk.Entry(qh_row, width=7, font=(FONT, 10)); qh_start.pack(side=tk.LEFT, padx=(6, 12))
+        _label(qh_row, "to").pack(side=tk.LEFT)
+        qh_end = tk.Entry(qh_row, width=7, font=(FONT, 10)); qh_end.pack(side=tk.LEFT, padx=(6, 0))
+        _cur = (cfg_mod.load_config().get("notify") or {}).get("quiet_hours")
+        if isinstance(_cur, (list, tuple)) and len(_cur) == 2:
+            qh_start.insert(0, _cur[0]); qh_end.insert(0, _cur[1])
+
+        def save_quiet():
+            a_, b_ = qh_start.get().strip(), qh_end.get().strip()
+            if not a_ and not b_:
+                value = None
+            else:
+                try:
+                    va_notify._minutes(a_); va_notify._minutes(b_)
+                except (ValueError, TypeError):
+                    self.note("Use 24-hour times like 22:00 and 07:00.")
+                    return
+                value = [a_, b_]
+            cfg = cfg_mod.load_config()
+            cfg.setdefault("notify", {})["quiet_hours"] = value
+            cfg_mod.save_config(cfg)
+            self.note("Quiet hours saved." if value else "Quiet hours are off.")
+        _btn(qh_card, "Save quiet hours", save_quiet).pack(anchor="w", pady=(6, 0))
+
         rec = tk.Frame(f, bg=BG); rec.pack(anchor="w", fill=tk.X, pady=(6, 10))
         _label(rec, "2. Recommended connections", size=10, bold=True).pack(anchor="w")
         _label(rec, vs.RECOMMENDATION, fg=MUTED).pack(anchor="w", pady=(2, 0))

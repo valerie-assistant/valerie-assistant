@@ -204,25 +204,34 @@ def _free_job_check(project, task):
         raise ExtraError("A free job is already running.")
     if not (shutil.which("free-job") or os.path.exists(os.path.join(HOME, ".local", "bin", "free-job"))):
         raise ExtraError("free-job script is not installed.")
+    approved = ((cfg_mod.load_config().get("free_jobs") or {}).get("approved_projects") or [])
+    if approved and project not in approved:
+        raise ExtraError(f"'{project}' is not on the approved free-job project list.")
     return project
 
 
-def _free_job_start(project, task):
+def _free_job_start(project, task, workspace="default", requested_by="owner"):
+    import va_jobs
+    try:
+        job = va_jobs.create(workspace, "free_job", f"{project}: {task}", requested_by=requested_by, project=project)
+    except va_jobs.JobError as e:
+        raise ExtraError(str(e))
     script = shutil.which("free-job") or os.path.join(HOME, ".local", "bin", "free-job")
-    subprocess.Popen([script, project, task], stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL,
-                     start_new_session=True)
-    return f"Started free job on {project}. Ask me 'free job result' in a few minutes."
+    proc = subprocess.Popen([script, project, task], stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL,
+                            start_new_session=True)
+    va_jobs.update(job["id"], status="running", pid=proc.pid)
+    return f"Started free job {job['id']} on {project}. Ask me 'free job result' in a few minutes."
 
 
-def free_job(project, task, confirm=None):
+def free_job(project, task, confirm=None, workspace="default"):
     """Desktop window: asks with a dialog. Phone/web chat (no dialog): queues the job and returns a one-time code
     that only the owner's own typed 'approve <code>' message can redeem - the chat layer handles that message
     directly, so the AI model can never approve its own request."""
     project = _free_job_check(project, task)
     if confirm is not None:
         _approve(confirm, "Start Free Job?", f"This will start a free background job on project '{project}' with task:\n\n{task[:1200]}")
-        return _free_job_start(project, task)
-    return _queue_pending({"kind": "free_job", "project": project, "task": task},
+        return _free_job_start(project, task, workspace)
+    return _queue_pending({"kind": "free_job", "project": project, "task": task, "workspace": workspace},
                           f"Free job on '{project}':\n{task[:600]}")
 
 
@@ -254,6 +263,9 @@ def _run_approved(kind, payload):
     if kind == "mcp":
         import va_mcp
         return va_mcp.execute_approved(payload)
+    if kind == "baseline":
+        import va_network
+        return va_network.accept_baseline()
     return "Unknown kind of waiting action."
 
 
@@ -284,7 +296,7 @@ def free_job_approve(code):
     except ExtraError as e:
         return str(e)
     cfg_mod.log_activity("free_job", f"approved project={project!r} task={p['task'][:200]!r}")
-    return _free_job_start(project, p["task"])
+    return _free_job_start(project, p["task"], p.get("workspace", "default"), requested_by="owner-approved")
 
 
 def free_job_cancel():
@@ -295,7 +307,16 @@ def free_job_cancel():
         return "There was no free job waiting."
 
 
-def free_job_result():
+def free_job_result(workspace="default"):
+    import va_jobs
+    va_jobs.reconcile()
+    mine = va_jobs.list_jobs(workspace, limit=5)
+    head = ("Recent jobs: " + "; ".join(f"{j['id']} {j['kind']} {j['status']}" for j in mine)) if mine else ""
+    body = _free_job_log()
+    return (head + "\n" + body).strip()
+
+
+def _free_job_log():
     config_dir = os.path.join(HOME, ".config", "free-jobs")
     if not os.path.isdir(config_dir):
         return "No free jobs yet."

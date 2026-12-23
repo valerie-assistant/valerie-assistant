@@ -204,15 +204,29 @@ def _ask_ollama(messages, cfg):
     return text
 
 
+def _omniroute_allowed(cfg):
+    """Execution-layer guard: OmniRoute is used only for a model the owner has listed as free
+    (specialists.free_models in config). Anything else, including the default, never leaves the laptop."""
+    o = cfg.get("omniroute", {}) or {}
+    model = o.get("model", "free-chain")
+    free = (cfg.get("specialists", {}) or {}).get("free_models") or []
+    return model in free, model
+
+
 def _ask_model(system, task, cfg):
-    """One call, no tools, on the owner's active brain. OmniRoute first when it is active, Ollama otherwise or on failure."""
+    """One call, no tools, on the owner's active brain. OmniRoute first when it is active and its model is on the
+    owner's free list; Ollama (local) otherwise or on failure. Paid models are never reached from here."""
     messages = [{"role": "system", "content": system}, {"role": "user", "content": task}]
     errors = []
     if cfg.get("active_provider", "ollama") == "omniroute":
-        try:
-            return _ask_omniroute(messages, cfg)
-        except Exception as e:  # noqa: BLE001 - fall back to Ollama
-            errors.append(str(e))
+        ok, model = _omniroute_allowed(cfg)
+        if ok:
+            try:
+                return _ask_omniroute(messages, cfg)
+            except Exception as e:  # noqa: BLE001 - fall back to Ollama
+                errors.append(str(e))
+        else:
+            errors.append(f"OmniRoute model '{model}' is not on the owner's free list, so it was not used")
     try:
         return _ask_ollama(messages, cfg)
     except Exception as e:  # noqa: BLE001
@@ -220,8 +234,10 @@ def _ask_model(system, task, cfg):
     raise RuntimeError("; ".join(errors))
 
 
-def run_specialist(name_or_query, task, cfg=None):
+def run_specialist(name_or_query, task, cfg=None, workspace=None, requested_by="owner"):
     cfg = cfg or cfg_mod.load_config()
+    import va_jobs
+    workspace = workspace or va_jobs.default_workspace(cfg)
     items = _index(cfg)
     if not items:
         return NO_PACKS
@@ -235,15 +251,22 @@ def run_specialist(name_or_query, task, cfg=None):
         _, body = _read(spec["file"])
     except OSError as e:
         return f"Could not read the {spec['name']} profile: {e}"
+    import va_jobs
+    try:
+        job = va_jobs.create(workspace, "specialist", f"{spec['name']}: {task}", requested_by=requested_by)
+    except va_jobs.JobError as e:
+        return f"Not started: {e}"
     limit = int((cfg.get("specialists", {}) or {}).get("max_prompt_chars", DEFAULT_MAX_PROMPT))
     if len(body) > limit:
         body = body[:limit].rstrip() + "\n...[truncated]"
     try:
         answer = _ask_model(body + SUFFIX, task, cfg)
     except Exception as e:  # noqa: BLE001 - report, never crash the tool layer
-        return (f"[{spec['name']}]\nI could not get an answer ({e}). "
+        va_jobs.update(job["id"], status="failed")
+        return (f"[{spec['name']}] {job['id']} failed.\nI could not get an answer ({e}). "
                 "Check that OmniRoute or Ollama is running.")
-    return f"[{spec['name']}]\n{answer}"
+    va_jobs.update(job["id"], status="done")
+    return f"[{spec['name']}] {job['id']}\n{answer}"
 
 
 if __name__ == "__main__":

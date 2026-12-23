@@ -1169,6 +1169,33 @@ class ValerieAssistantGUI:
                 sys_checks.insert(1, ("drive_sync", {"action": "status"}))
             for name, args in sys_checks:
                 out.append(f"- {t.execute_tool(name, args)[:260]}")
+            # Personal coordinator: keep open items per workspace, carry them forward, count missed slots.
+            try:
+                import va_coordinator as vc
+                labels = {self.ws_label(a).upper(): a for a in ecosystems}
+                blocks, cur = {}, None
+                for line in out:
+                    m = re.match(r"^\n?=== (.+?) ===$", line)
+                    if m:
+                        cur = labels.get(m.group(1))
+                        if cur:
+                            blocks.setdefault(cur, [])
+                        continue
+                    if cur:
+                        blocks[cur].append(line)
+                carry = []
+                for acct, lines in blocks.items():
+                    sec = "\n".join(lines)
+                    broken = any(self.ws_label(acct) in b for b in counts.get("broken", []))
+                    res = vc.record(acct, sec, vc.extract_items(sec), complete=not broken)
+                    if res["duplicate"]:
+                        carry.append(f"{self.ws_label(acct)}: same as the last report; nothing new.")
+                    else:
+                        carry += [f"{self.ws_label(acct)}: {l}" if not l.startswith("  ") else l for l in vc.summary_lines(res)]
+                if carry:
+                    out.append("\n=== CARRIED FORWARD ===\n" + "\n".join(carry))
+            except Exception as e:  # noqa: BLE001 - never stop a check-in over the memory
+                out.append(f"\n(Could not update the check-in memory: {str(e)[:160]})")
             return "\n".join(out)
 
         def done(r):
@@ -1509,6 +1536,12 @@ class ValerieAssistantGUI:
             due = []
         for item in due:
             self._run_scheduled(item)
+        try:   # routine phone alerts held during quiet hours go out once they end
+            import va_notify
+            if va_notify.deferred_count():
+                threading.Thread(target=va_notify.flush_deferred, daemon=True).start()
+        except Exception:  # noqa: BLE001
+            pass
         self.root.after(30000, self._schedule_tick)
 
     def _run_scheduled(self, item):

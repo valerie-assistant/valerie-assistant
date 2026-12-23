@@ -419,20 +419,49 @@ def _search_hits(query, k=5):
     return hits
 
 
+def pack_info(book):
+    """Source facts for one offline pack, from the file on disk. Never guesses: unknown stays unknown."""
+    if not book:
+        return {"pack": None, "date": None, "indexed": None, "note": "source pack unknown"}
+    for z in _zim_files():
+        name = os.path.basename(z)
+        if os.path.splitext(name)[0] == book or name.startswith(book):
+            m = re.search(r"(\d{4}-\d{2}(?:-\d{2})?)", name)
+            return {"pack": name,
+                    "date": m.group(1) if m else "date not in the file name",
+                    "indexed": time.strftime("%Y-%m-%d", time.localtime(os.path.getmtime(z))),
+                    "note": None}
+    return {"pack": None, "date": None, "indexed": None, "note": "pack '%s' is not on disk" % book}
+
+
+def _book_of(url):
+    m = re.search(r"/content/([^/?#]+)", url or "")
+    return m.group(1) if m else ""
+
+
+def _source_line(url):
+    info = pack_info(_book_of(url))
+    if info["pack"]:
+        return "Source: %s (pack date: %s; on disk since %s)" % (info["pack"], info["date"], info["indexed"])
+    return "Source: %s" % info["note"]
+
+
 def search_library(query, k=5):
     ok, msg = _ensure_running()
     if not ok:
-        return "The library isn't running. " + msg
+        return "The library is offline, so nothing was searched. " + msg
+    if not _zim_files():
+        return "No offline packs are on disk, so nothing was searched."
     try:
         hits = _search_hits(query, k)
     except Exception as e:
-        return "Search failed: %s" % e
+        return "Search failed (nothing was searched successfully): %s" % e
     if not hits:
-        return "No results for '%s'." % query
+        return "No results for '%s' in the offline packs. That means these packs don't have it, not that it isn't true." % query
     lines = []
     for i, h in enumerate(hits, 1):
         snip = h["snippet"][:240] + ("..." if len(h["snippet"]) > 240 else "")
-        lines.append("%d. %s\n   %s\n   %s" % (i, h["title"], snip, h["url"]))
+        lines.append("%d. %s\n   %s\n   %s\n   %s" % (i, h["title"], snip, h["url"], _source_line(h["url"])))
     return "\n".join(lines)
 
 
@@ -466,7 +495,7 @@ def read_article(url_or_title, max_chars=4000):
     body = _plain(re.sub(r"(?is)<head.*?</head>", " ", r.text))
     if len(body) > max_chars:
         body = body[:max_chars].rsplit(" ", 1)[0] + " ..."
-    return "%s\n\n%s" % (title, body)
+    return "%s\n%s\n\n%s" % (title, _source_line(url), body)
 
 
 # ---------- CLI ----------

@@ -3,4 +3,4 @@
 Valerie compares this with the version on the main branch of the public repo
 (see va_update_check.py) to tell the owner when a newer version is available.
 """
-VERSION = "3.1.3"
+VERSION = "3.1.4"

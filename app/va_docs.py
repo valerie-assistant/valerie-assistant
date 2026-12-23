@@ -273,10 +273,16 @@ def search_docs(query, k=5):
     con = _db()
     try:
         rows = con.execute("SELECT path, pos, text, vec FROM chunks").fetchall()
+        indexed = {r[0]: r[1] for r in con.execute("SELECT path, mtime FROM files").fetchall()}
     finally:
         con.close()
     if not rows:
         return "No documents are indexed yet. Add a folder with add_docs_folder(path) and run index."
+    # Scope: only files inside the folders the owner approved (a removed folder's old chunks are ignored).
+    roots = [_real(f) for f in s["folders"]]
+    rows = [r for r in rows if any(_real(r[0]).startswith(root.rstrip(os.sep) + os.sep) for root in roots)]
+    if not rows:
+        return "No indexed documents are in the folders you approved. Add a folder with add_docs_folder(path) and run index."
     try:
         q = _embed(s, [query])[0]
     except DocsError as e:
@@ -290,14 +296,31 @@ def search_docs(query, k=5):
     denom[denom == 0] = 1e-12
     scores = (M @ q) / denom
     top = np.argsort(-scores)[:max(1, int(k))]
-    lines = [f"Top {len(top)} matches for '{query}':"]
+    lines = [f"Top {len(top)} matches for '{query}' (searched {len(rows)} indexed passages):"]
+    if float(scores[top[0]]) < LOW_CONFIDENCE:
+        lines.append("Low confidence: nothing in your documents closely matches this question.")
     for i, idx in enumerate(top, 1):
         path, _pos, text, _vec = rows[idx]
         snip = " ".join(text.split())[:SNIPPET_CHARS]
         if len(text) > SNIPPET_CHARS:
             snip += "..."
-        lines.append(f"{i}. {path} (score {scores[idx]:.3f})\n   {snip}")
+        lines.append(f"{i}. {path} (score {scores[idx]:.3f}; {_source_state(path, indexed)})\n   {snip}")
     return "\n".join(lines)
+
+
+LOW_CONFIDENCE = 0.35
+
+
+def _source_state(path, indexed):
+    """Date and freshness of one source file, read from disk now. Never guesses a date."""
+    if not os.path.isfile(path):
+        return "file no longer exists; index is stale"
+    mtime = os.path.getmtime(path)
+    date = time.strftime("%Y-%m-%d", time.localtime(mtime))
+    old = indexed.get(path)
+    if old is None or abs(old - mtime) > 1:
+        return f"file dated {date}; changed since indexing, re-index to refresh"
+    return f"file dated {date}; indexed copy is current"
 
 
 # ---------- folder list and status ----------
