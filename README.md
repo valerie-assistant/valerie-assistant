@@ -43,7 +43,7 @@ No need to build anything: the ready-made packages are on itch.io: **https://htm
 
 | Platform | File | Notes |
 |---|---|---|
-| Linux (Ubuntu / Debian) | `valerie-assistant_3.1.0_all.deb` | Install Ollama first ([ollama.com](https://ollama.com)), then `ollama pull qwen2.5:3b`, then `sudo apt install ./valerie-assistant_3.1.0_all.deb` |
+| Linux (Ubuntu / Debian) | `Valerie-3.1.4-linux.deb` | Install Ollama first ([ollama.com](https://ollama.com)), then `ollama pull qwen2.5:3b`, then `sudo apt install ./Valerie-3.1.4-linux.deb` |
 | Android | `valerie.apk` | Companion app: talks to Valerie running on your computer over your home network |
 | Windows | coming soon | |
 
