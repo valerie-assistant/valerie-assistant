@@ -44,3 +44,14 @@ Every change to a public listing (GitHub release, website, itch.io) gets an entr
 ## 2026-12-23 — Version 3.1.4 first build (superseded)
 
 - Built from `de399d2`, released as `v3.1.4`, then replaced by the rebuild above.
+
+## 2026-12-23 — itch.io listing updated to 3.1.4
+
+- Listing: short description, full description and install steps rewritten for 3.1.4. Platforms: Windows, Linux, Android.
+- Release status set to Released (project complete, may receive updates). Price unchanged: $0 or donate.
+- Downloads: the four 3.1.4 files are external links to the `v3.1.4` GitHub release: `.deb`, portable `.tar.gz`, `.exe`, `.apk`. The Windows, Linux and Android platform flags are set on the matching rows.
+- Old uploads `valerie-assistant_3.0.0_all.deb` and `valerie.apk` are hidden from downloads, not deleted.
+- Screenshots: the three 3.1.4 screenshots from the site (chat, settings, phone) were added by hand in the editor.
+- AI disclosure on the listing: "AI Assisted" / "Code"; "AI generated, developer approved."
+- Verified on the public page (https://htmlgifted-cyber.itch.io/valerie-assistant) after saving.
+- Not verified on the public page: whether the Windows exe row shows the Windows platform flag, and whether the three screenshots are the final ones.
