@@ -61,3 +61,51 @@ def check_report(listeners=None):
     if not lines:
         lines.append("No risky ports are open to your network.")
     return lines
+
+
+# ---------------------------------------------------------------- unused ports and unknown devices
+
+def expected_ports(cfg):
+    """Ports the owner expects to be open to the network (config security.expected_ports).
+    Valerie's own phone chat port is always expected when the owner turned phone chat on."""
+    s = (cfg or {}).get("security") or {}
+    ports = set(int(p) for p in (s.get("expected_ports") or []) if str(p).isdigit())
+    return ports
+
+
+def unexpected_ports(listeners, cfg):
+    """Ports open to the network that the owner has not said are expected. Localhost-only ports are ignored."""
+    expected = expected_ports(cfg)
+    out = []
+    for host, port in sorted(set(listeners), key=lambda x: x[1]):
+        if host in ("127.0.0.1", "::1", "localhost"):
+            continue
+        if port not in expected:
+            out.append((host, port))
+    return out
+
+
+def neighbours(text=None):
+    """Devices seen on the local network: list of (ip, mac). Reads `ip neigh show` (no root, no dashboard)."""
+    if text is None:
+        ip = shutil.which("ip")
+        if not ip:
+            return []
+        try:
+            text = subprocess.run([ip, "neigh", "show"], capture_output=True, text=True, timeout=10).stdout
+        except (OSError, subprocess.SubprocessError):
+            return []
+    devs = []
+    for line in text.splitlines():
+        parts = line.split()
+        if len(parts) >= 5 and "lladdr" in parts and parts[0].count(".") == 3:
+            mac = parts[parts.index("lladdr") + 1].lower()
+            if "FAILED" not in line and "INCOMPLETE" not in line:
+                devs.append((parts[0], mac))
+    return sorted(set(devs))
+
+
+def unknown_devices(devices, cfg):
+    """Devices whose MAC is not in config security.known_devices (a list of MAC addresses)."""
+    known = {str(m).lower() for m in ((cfg or {}).get("security") or {}).get("known_devices") or []}
+    return [(ip, mac) for ip, mac in devices if mac not in known]

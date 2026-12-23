@@ -216,15 +216,18 @@ def security_check(save=False):
     facts.append(f"{len(items)} things start automatically" +
                  (" (no saved normal yet)" if first else
                   f"; NEW since baseline: {', '.join(sorted(new))}" if new else "; nothing new"))
-    # 4. unknown devices on the network
-    try:
-        with open(_dash_status()) as f:
-            devs = json.load(f)["network"]["devices"]
-        strangers = [d for d in devs if d.get("up") and not d.get("known")]
-        facts.append("Unknown devices on the network: " +
-                     (", ".join(f"{d['ip']} ({d.get('mac', '?')})" for d in strangers) if strangers else "none"))
-    except Exception:
-        pass
+    # 4. unused ports: open to the network but not on the owner's expected list
+    import va_security
+    import config as cfg_mod
+    cfg = cfg_mod.load_config()
+    open_to_net = va_security.unexpected_ports(va_security.listening_ports(), cfg)
+    facts.append("Ports open to your network that you have not marked as expected: " +
+                 (", ".join(str(p) for _h, p in open_to_net) if open_to_net else "none"))
+    # 5. device identity: devices on the local network whose MAC is not in the owner's known list
+    seen = va_security.neighbours()
+    strangers = va_security.unknown_devices(seen, cfg)
+    facts.append(f"{len(seen)} devices seen on your network; not yet marked known: " +
+                 (", ".join(f"{ip} ({mac})" for ip, mac in strangers) if strangers else "none"))
     facts.append("If something looks wrong, don't delete anything yet; tell the owner first")
     return ". ".join(facts) + "."
 
