@@ -367,6 +367,13 @@ class Handler(BaseHTTPRequestHandler):
                 return self._send(200, {"reply": reply, "tools": []})
             cfg = cfg_mod.load_config()
             shown = msg  # what the owner typed; msg may be rewritten below for the AI
+            # Developer build: author interview mode
+            import va_interview
+            interview_reply = va_interview.handle_message(cfg, msg)
+            if interview_reply is not None:
+                hist.extend([{"role": "user", "content": msg}, {"role": "assistant", "content": interview_reply}])
+                cfg_mod.log_activity("web_chat", f"author interview reply: {interview_reply[:120]!r}")
+                return self._send(200, {"reply": interview_reply, "tools": []})
             # Developer build: "give me an update" / "check in on X" reads the updates folder + check-in report
             import va_updates
             up = va_updates.build_prompt(cfg, msg)

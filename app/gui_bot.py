@@ -862,6 +862,12 @@ class ValerieAssistantGUI:
             self.quick_mail_check(lower)
             return
 
+        import va_interview  # developer build: author interview mode
+        interview_reply = va_interview.handle_message(self.config, query)
+        if interview_reply is not None:
+            self.update_chat(self.bot_name, interview_reply)
+            return
+
         import va_updates  # developer build: "give me an update" / "check in on X" reads the updates folder
         up = va_updates.build_prompt(self.config, query)
         if up:
