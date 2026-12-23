@@ -55,3 +55,9 @@ Every change to a public listing (GitHub release, website, itch.io) gets an entr
 - AI disclosure on the listing: "AI Assisted" / "Code"; "AI generated, developer approved."
 - Verified on the public page (https://htmlgifted-cyber.itch.io/valerie-assistant) after saving.
 - Not verified on the public page: whether the Windows exe row shows the Windows platform flag, and whether the three screenshots are the final ones.
+
+## 2026-12-23 — Organization profile credit and source location
+
+- Organization profile README (valerie-assistant/.github): the credit line now reads "Made by HtmlGifted-cyber" instead of a personal name. The links were checked: website, itch.io listing, source code, releases, issues and profile all load.
+- Source code location: the Valerie source lives only in the organization's repo, valerie-assistant/valerie-assistant. The old personal address redirects there; no separate copy remains under HtmlGifted-cyber. The organization hosts the source code and the website (valerie-assistant.github.io).
+- Not changed: the itch.io listing and the GitHub release files.
