@@ -234,6 +234,9 @@ TOOL_SCHEMAS = [
          "title": {"type": "string"},
          "text": {"type": "string"},
          "parent_folder_id": {"type": "string", "description": "Optional Drive folder ID."}}, ["title"])},
+    {"name": "check_update",
+     "description": "Check GitHub for a newer Valerie. Read-only; installs nothing. Use for 'is there an update', 'am I up to date', and at check-in. Relay the result plainly.",
+     "parameters": _obj()},
     {"name": "network_check",
      "description": "Check the home internet and network: speed test (download/upload/ping), what the laptop is using right now, busiest programs, Wi-Fi signal, devices online. Use for 'why is my internet slow', 'test my speed', 'what's using my internet'.",
      "parameters": _obj({"speed_test": {"type": "boolean", "description": "Run the ~12 MB speed test (default true)."}})},
@@ -627,6 +630,9 @@ def execute_tool(name, args, update_chat=None):
         elif name == "doc_create":
             res = _connector(cfg).create_doc(args["title"], args.get("text", ""), args.get("parent_folder_id"))
             result = f"Doc created: {res}"
+        elif name == "check_update":
+            import va_update_check
+            result = va_update_check.describe(va_update_check.check_for_update())
         elif name == "network_check":
             import va_network
             result = va_network.network_check(args.get("speed_test", True))
