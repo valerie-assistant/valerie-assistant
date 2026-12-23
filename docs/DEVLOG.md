@@ -32,7 +32,7 @@ Every change to a public listing (GitHub release, website, itch.io) gets an entr
 **Public listings**
 - GitHub release `v3.1.4`: files replaced with the rebuild above (see SHA256SUMS in the release).
 - Website valerie-assistant.github.io: links point at `v3.1.4`; platforms list Linux, Windows and Android; OmniRoute described as optional.
-- itch.io (htmlgifted-cyber/valerie-assistant): listing text and downloads updated to 3.1.4 (see the entry below once done).
+- itch.io (htmlgifted-cyber/valerie-assistant): **not yet updated.** Still shows 3.0.0, Linux only, and an install file name that doesn't exist. Planned text and uploads are in the next entry once done.
 
 ## 2026-12-23 — Public wording and icon
 
